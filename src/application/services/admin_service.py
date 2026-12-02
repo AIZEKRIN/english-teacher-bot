@@ -71,11 +71,20 @@ class AdminService:
     async def ai_status(self, *, force: bool = False) -> dict:
         return await self._ai.health_snapshot(force=force)
 
+    async def recent_audit(self, limit: int = 15) -> list:
+        """Последние записи журнала действий админов."""
+        return await self._uow.admin_audit.recent(limit)
+
+    async def user_card(self, user_id: int):
+        """Карточка пользователя для управления (ORM или None)."""
+        return await self._uow.users.get_by_telegram_id(user_id)
+
     def system_snapshot(self) -> dict:
         return {
             "database": self._settings.database_url,
             "ai_enabled": self._settings.ai_enabled,
             "ollama_enabled": self._settings.ollama_enabled,
+            "routerai_configured": self._settings.is_routerai_configured,
             "gemini_configured": self._settings.is_gemini_configured,
             "openai_configured": self._settings.is_openai_configured,
             "health": f"{self._settings.health_host}:{self._settings.health_port}",

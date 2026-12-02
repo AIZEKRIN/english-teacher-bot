@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import select, update, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -116,9 +116,55 @@ class UserRepository:
             .values(referrals_count=UserORM.referrals_count + 1)
         )
 
+    async def set_banned(self, user_id: int, banned: bool) -> bool:
+        """Бан/разбан. False — пользователь не найден.
+
+        Сначала проверяем существование: rowcount у UPDATE может быть 0,
+        если значение не изменилось (повторный бан/разбан).
+        """
+        exists = await self._session.execute(
+            select(UserORM.id).where(UserORM.user_id == user_id)
+        )
+        if exists.scalar_one_or_none() is None:
+            return False
+        await self._session.execute(
+            update(UserORM)
+            .where(UserORM.user_id == user_id)
+            .values(is_banned=banned)
+        )
+        return True
+
+    async def set_premium(self, user_id: int, until: datetime) -> bool:
+        """Выставляет срок premium (продление вычисляет сервис). False — юзер не найден."""
+        result = await self._session.execute(
+            update(UserORM)
+            .where(UserORM.user_id == user_id)
+            .values(is_premium=True, premium_until=until)
+        )
+        return result.rowcount == 1
+
+    async def get_premium_user_ids(self) -> list[int]:
+        """Активные premium-пользователи (для адресной рассылки)."""
+        now = datetime.now(UTC)
+        result = await self._session.execute(
+            select(UserORM.user_id).where(
+                UserORM.is_banned.is_(False),
+                UserORM.is_premium.is_(True),
+                or_(UserORM.premium_until.is_(None), UserORM.premium_until > now),
+            )
+        )
+        return list(result.scalars().all())
+
     async def get_all_user_ids(self) -> list[int]:
         """Все Telegram ID пользователей (для рассылок планировщика)."""
         result = await self._session.execute(select(UserORM.user_id))
+        return list(result.scalars().all())
+
+    async def get_active_user_ids(self) -> list[int]:
+        """Все незабаненные пользователи (для админ-рассылок)."""
+        result = await self._session.execute(
+            select(UserORM.user_id).where(UserORM.is_banned.is_(False))
+        )
         return list(result.scalars().all())
 
     async def get_leaderboard(self, limit: int = 10) -> list[UserORM]:

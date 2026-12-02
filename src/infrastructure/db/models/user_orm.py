@@ -25,6 +25,11 @@ class UserORM(Base):
     grammar_score: Mapped[int] = mapped_column(default=0)
     referred_by: Mapped[int | None]
     referrals_count: Mapped[int] = mapped_column(default=0)
+    # Модерация и подписка (этап 3: ручное управление из админки;
+    # оплата Stars подключится в этапе 2 поверх этих же полей).
+    is_banned: Mapped[bool] = mapped_column(default=False, server_default="0")
+    is_premium: Mapped[bool] = mapped_column(default=False, server_default="0")
+    premium_until: Mapped[datetime | None]
 
     def __repr__(self) -> str:
         return f"<User(user_id={self.user_id}, username='{self.username}')>"
