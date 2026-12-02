@@ -19,7 +19,7 @@ from dishka.integrations.aiogram import setup_dishka
 from dotenv import load_dotenv
 
 from src.infrastructure.config.settings import Settings
-from src.infrastructure.db.session import create_engine, create_session_factory, init_db
+from src.infrastructure.db.session import create_engine, create_session_factory, init_db, ensure_schema
 from src.infrastructure.db.bootstrap import ensure_seed_content
 from src.infrastructure.di.container import build_container
 from src.infrastructure.logging_setup import setup_logging
@@ -111,6 +111,11 @@ async def main() -> None:
     session_factory = create_session_factory(engine)
     if not settings.use_alembic:
         await init_db(engine)
+        # Страховка от «no such column»: добавляем недостающие колонки,
+        # если dev-база отстала от ORM (create_all их не обновляет).
+        schema_changes = await ensure_schema(engine)
+        if schema_changes:
+            logger.warning("🗄️ Схема БД обновлена автоматически: %s", ", ".join(schema_changes))
     seed_stats = await ensure_seed_content(engine)
     logger.info("🗄️ База данных проверена/инициализирована: уроков=%d, вопросов=%d", seed_stats["lessons"], seed_stats["tests"])
 
