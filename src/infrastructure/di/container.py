@@ -34,15 +34,26 @@ from src.infrastructure.voice.tts_service import (
 class AppProvider(Provider):
     scope = Scope.APP
 
+    def __init__(self, settings: Settings | None = None, engine: AsyncEngine | None = None):
+        """Можно передать готовые settings/engine, чтобы всё приложение
+        (main, планировщик, middleware, DI) работало на ОДНОМ engine."""
+        super().__init__()
+        self._settings = settings
+        self._engine = engine
+
     # ---------- инфраструктура (APP) ----------
 
     @provide
     def get_settings(self) -> Settings:
-        return Settings()
+        if self._settings is None:
+            self._settings = Settings()
+        return self._settings
 
     @provide
     def get_engine(self, settings: Settings) -> AsyncEngine:
-        return create_engine(settings)
+        if self._engine is None:
+            self._engine = create_engine(settings)
+        return self._engine
 
     @provide
     def get_session_factory(
@@ -141,7 +152,9 @@ class AppProvider(Provider):
         return AIService(ai_client, uow, settings)
 
 
-def build_container():
+def build_container(settings: Settings | None = None, engine: AsyncEngine | None = None):
+    """Собирает DI-контейнер. Переданные settings/engine переиспользуются,
+    чтобы не плодить второй пул соединений к той же базе (важно для SQLite)."""
     from dishka import make_async_container
 
-    return make_async_container(AppProvider())
+    return make_async_container(AppProvider(settings=settings, engine=engine))

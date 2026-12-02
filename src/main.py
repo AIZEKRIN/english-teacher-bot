@@ -168,7 +168,9 @@ async def main() -> None:
     for router in get_routers():
         dp.include_router(router)
 
-    container = build_container()
+    # Один engine на всё приложение: планировщик, middleware и DI
+    # используют общий пул соединений (критично для SQLite-блокировок).
+    container = build_container(settings=settings, engine=engine)
     setup_dishka(container=container, router=dp, auto_inject=True)
 
     health_runner = await start_health_server(settings.health_host, settings.health_port)

@@ -19,9 +19,6 @@ class Settings(BaseSettings):
         alias="DATABASE_URL",
     )
 
-    # Redis
-    redis_url: str = Field(default="redis://localhost:6379/0", alias="REDIS_URL")
-
     # Rate limit
     rate_limit_per_minute: int = Field(default=30, alias="RATE_LIMIT_PER_MINUTE")
 

@@ -1,3 +1,5 @@
+from html import escape as html_escape
+
 from aiogram import Router, F
 from aiogram.types import CallbackQuery, Message
 from aiogram.fsm.context import FSMContext
@@ -46,7 +48,9 @@ async def vocab_main(message: Message, state: FSMContext):
 # ═══════════════════════════════════════════════
 @router.message(F.text == "📋 Мои слова")
 async def my_words(message: Message, vocab_service: FromDishka[VocabularyService]):
-    words = await vocab_service.get_due_words(message.from_user.id, limit=50)
+    """Показывает ВЕСЬ словарь пользователя (а не только слова на повторение)."""
+    user_id = message.from_user.id
+    words = await vocab_service.get_all_words(user_id, limit=50)
     if not words:
         await message.answer(
             "📭 <b>Словарь пуст</b>\n\n"
@@ -56,12 +60,23 @@ async def my_words(message: Message, vocab_service: FromDishka[VocabularyService
         )
         return
 
-    text = "📋 <b>Слова на повторение:</b>\n\n"
-    for i, w in enumerate(words[:20], 1):
-        text += f"{i}. <b>{w.word}</b> — {w.translation}\n"
+    total = await vocab_service.count_words(user_id)
+    due = await vocab_service.count_due_words(user_id)
 
-    if len(words) > 20:
-        text += f"\n<i>...и ещё {len(words) - 20} слов</i>"
+    text = (
+        "📋 <b>Твой словарь</b>\n\n"
+        f"Всего слов: <b>{total}</b> · 🔄 На повторение сейчас: <b>{due}</b>\n\n"
+    )
+    for i, w in enumerate(words[:20], 1):
+        text += (
+            f"{i}. <b>{html_escape(w.word, quote=False)}</b>"
+            f" — {html_escape(w.translation, quote=False)}\n"
+        )
+
+    if total > 20:
+        text += f"\n<i>...и ещё {total - 20} слов</i>"
+    if due:
+        text += "\n\n💡 Нажми <b>🔄 Повторение</b>, чтобы закрепить слова."
 
     await message.answer(text, reply_markup=vocab_menu(), parse_mode="HTML")
 

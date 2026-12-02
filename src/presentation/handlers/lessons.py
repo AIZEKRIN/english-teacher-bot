@@ -263,7 +263,7 @@ async def _finish_test(
     await user_service.add_stats(user_id, score, total)
     if score == total:
         await user_service.unlock_achievement(user_id, "perfect_test")
-    xp = max(10, round(50 * score / total))
+    xp = 10  # честная награда: столько же обещает подсказка в профиле (_xp_tip)
     xp_result = await user_service.award_xp(user_id, xp)
 
     await message.answer(

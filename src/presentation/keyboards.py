@@ -18,6 +18,7 @@ def main_menu() -> ReplyKeyboardMarkup:
             [KeyboardButton(text="🎵 Песни"), KeyboardButton(text="👤 Профиль")],
             [KeyboardButton(text="🏆 Турниры"), KeyboardButton(text="🧭 Мой уровень")],
             [KeyboardButton(text="🧠 Knowledge Map"), KeyboardButton(text="📊 Прогресс")],
+            [KeyboardButton(text="🏆 Топ")],
         ],
         resize_keyboard=True,
     )
@@ -106,24 +107,6 @@ def duel_menu() -> ReplyKeyboardMarkup:
             [KeyboardButton(text="⚔️ Создать дуэль"), KeyboardButton(text="🔍 Найти дуэль")],
             [KeyboardButton(text="📋 Мои дуэли")],
             [KeyboardButton(text="🔙 Назад")],
-        ],
-        resize_keyboard=True,
-    )
-
-
-def duel_answer_kb() -> ReplyKeyboardMarkup:
-    return ReplyKeyboardMarkup(
-        keyboard=[
-            [KeyboardButton(text="✅ Готов"), KeyboardButton(text="❌ Отмена")],
-        ],
-        resize_keyboard=True,
-    )
-
-
-def back_to_duel_menu_kb() -> ReplyKeyboardMarkup:
-    return ReplyKeyboardMarkup(
-        keyboard=[
-            [KeyboardButton(text="❌ Отмена"), KeyboardButton(text="🔙 Назад")],
         ],
         resize_keyboard=True,
     )

@@ -154,7 +154,7 @@ async def quiz_answer(callback: CallbackQuery, state: FSMContext, user_service: 
 
 async def _finish(callback: CallbackQuery, answers: list, state: FSMContext, user_service: UserService):
     await state.clear()
-    xp = 30
+    xp = 20  # честная награда: столько же обещает подсказка в профиле (_xp_tip)
     await user_service.award_xp(callback.from_user.id, xp)
     result_type = Counter(answers).most_common(1)[0][0]
     result = RESULTS.get(result_type, RESULTS["present_simple"])

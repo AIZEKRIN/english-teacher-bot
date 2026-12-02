@@ -162,7 +162,8 @@ async def guess_word(message: Message, state: FSMContext, user_service: FromDish
 
     if is_correct:
         await state.clear()
-        await user_service.award_xp(message.from_user.id, 25 if attempts == 1 else 15)
+        # Честная награда: +15 XP, как обещает подсказка в профиле (_xp_tip).
+        await user_service.award_xp(message.from_user.id, 15)
         if attempts == 1:
             await message.answer(
                 f"🎉 <b>С первой попытки!</b> 🔥\n\n"

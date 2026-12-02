@@ -22,6 +22,28 @@ class VocabularyRepository:
         )
         return list(result.scalars().all())
 
+    async def get_user_words(self, user_id: int, limit: int = 50) -> list[VocabularyWordORM]:
+        """Все слова пользователя (для раздела «Мои слова»), новые сверху."""
+        result = await self._session.execute(
+            select(VocabularyWordORM)
+            .where(VocabularyWordORM.user_id == user_id)
+            .order_by(VocabularyWordORM.created_at.desc(), VocabularyWordORM.id.desc())
+            .limit(limit)
+        )
+        return list(result.scalars().all())
+
+    async def count_due_words(self, user_id: int) -> int:
+        """Сколько слов пользователя ждут повторения прямо сейчас."""
+        result = await self._session.execute(
+            select(func.count())
+            .select_from(VocabularyWordORM)
+            .where(
+                VocabularyWordORM.user_id == user_id,
+                VocabularyWordORM.next_review <= datetime.now(),
+            )
+        )
+        return result.scalar_one()
+
     async def get_due_counts_by_user(self) -> list[tuple[int, int]]:
         """Сколько слов на повторение у каждого пользователя (для напоминаний).
 

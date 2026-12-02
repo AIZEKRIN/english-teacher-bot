@@ -9,6 +9,18 @@ class VocabularyService:
         """Слова на повторение."""
         return await self._uow.vocabulary.get_due_words(user_id, limit)
 
+    async def get_all_words(self, user_id: int, limit: int = 50):
+        """Все слова пользователя (раздел «Мои слова»)."""
+        return await self._uow.vocabulary.get_user_words(user_id, limit)
+
+    async def count_words(self, user_id: int) -> int:
+        """Всего слов в словаре пользователя."""
+        return await self._uow.vocabulary.count_words(user_id)
+
+    async def count_due_words(self, user_id: int) -> int:
+        """Сколько слов ждут повторения сейчас."""
+        return await self._uow.vocabulary.count_due_words(user_id)
+
     async def add_word(self, user_id: int, word: str, translation: str, context: str | None = None):
         """Добавить слово в словарь."""
         async with self._uow:

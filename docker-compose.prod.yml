@@ -5,13 +5,11 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgresql+asyncpg://english:${POSTGRES_PASSWORD}@postgres:5432/english
-      REDIS_URL: redis://redis:6379/0
       USE_ALEMBIC: "true"
       HEALTH_HOST: 0.0.0.0
       HEALTH_PORT: 8080
     depends_on:
       postgres: {condition: service_healthy}
-      redis: {condition: service_healthy}
     ports: ["8080:8080"]
     volumes: ["./backups:/app/backups"]
   postgres:
@@ -27,16 +25,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    command: redis-server --appendonly yes
-    volumes: ["redis_data:/data"]
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
   backup:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -48,4 +36,3 @@ services:
     command: ["while true; do pg_dump -h postgres -U english -d english > /backups/english-$$(date +%Y%m%d-%H%M%S).sql && find /backups -type f -mtime +7 -delete; sleep 86400; done"]
 volumes:
   postgres_data:
-  redis_data:
