@@ -1,0 +1,36 @@
+from aiogram import Router
+
+from src.presentation.handlers.base import router as base_router
+from src.presentation.handlers.profile import router as profile_router
+from src.presentation.handlers.lessons import router as lessons_router
+from src.presentation.handlers.vocabulary import router as vocab_router
+from src.presentation.handlers.ai_chat import router as ai_router
+from src.presentation.handlers.duels import router as duel_router
+from src.presentation.handlers.escape import router as escape_router
+from src.presentation.handlers.songs import router as songs_router
+from src.presentation.handlers.quiz import router as quiz_router
+from src.presentation.handlers.tournaments import router as tournaments_router
+from src.presentation.handlers.assessment import router as assessment_router
+from src.presentation.handlers.knowledge_map import router as knowledge_map_router
+from src.presentation.handlers.progress import router as progress_router
+from src.presentation.handlers.admin import router as admin_router
+
+
+def get_routers() -> list[Router]:
+    """Собирает все роутеры проекта."""
+    return [
+        assessment_router,
+        knowledge_map_router,
+        progress_router,
+        admin_router,
+        base_router,
+        profile_router,
+        lessons_router,
+        vocab_router,
+        ai_router,
+        duel_router,
+        escape_router,
+        songs_router,
+        quiz_router,
+        tournaments_router,
+    ]

@@ -1,0 +1,81 @@
+import logging
+from html import escape as html_escape
+
+from aiogram import Router
+from aiogram.types import Message
+from aiogram.filters import Command, CommandStart
+from dishka.integrations.aiogram import FromDishka
+
+from src.application.services import UserService, AssessmentService
+from src.presentation.keyboards import main_menu
+from src.presentation.handlers.assessment import offer_assessment
+
+logger = logging.getLogger(__name__)
+router = Router(name="base")
+
+
+@router.message(CommandStart())
+async def cmd_start(
+    message: Message,
+    command: CommandStart,
+    user_service: FromDishka[UserService],
+    assessment_service: FromDishka[AssessmentService],
+) -> None:
+    """Обработчик /start — регистрирует пользователя, обрабатывает
+    реферальный deep link (ref_{user_id}) и показывает меню."""
+    user = await user_service.register(
+        user_id=message.from_user.id,
+        username=message.from_user.username,
+        full_name=message.from_user.full_name,
+    )
+
+    # Реферальный deep link: https://t.me/<bot>?start=ref_{user_id}
+    referral_bonus = False
+    args = command.args or ""
+    if args.startswith("ref_") and args[4:].isdigit():
+        referrer_id = int(args[4:])
+        referral_bonus = await user_service.process_referral(message.from_user.id, referrer_id)
+        if referral_bonus:
+            try:
+                friend_name = html_escape(message.from_user.full_name or "друг", quote=False)
+                await message.bot.send_message(
+                    referrer_id,
+                    f"🎉 По твоей ссылке присоединился <b>{friend_name}</b>!\n\n"
+                    "Вам обоим начислено <b>+100 XP</b>. 🎁",
+                    parse_mode="HTML",
+                )
+            except Exception as e:
+                logger.warning("REF: не удалось уведомить пригласившего %d: %s", referrer_id, e)
+
+    name = html_escape(user.full_name or "друг", quote=False)
+    profile = await assessment_service.get_profile(message.from_user.id)
+    bonus_line = "\n🎁 Бонус за приглашение: <b>+100 XP</b>!" if referral_bonus else ""
+    await message.answer(
+        f"👋 Привет, <b>{name}</b>!\n\n"
+        f"Я — твой помощник в изучении английского.{bonus_line}",
+        reply_markup=main_menu(),
+        parse_mode="HTML",
+    )
+    if profile is None:
+        await offer_assessment(message)
+    else:
+        await message.answer(
+            f"🎯 Твой текущий уровень: <b>{profile.cefr_level}</b>. "
+            "Я буду подстраивать задания под него.",
+            parse_mode="HTML",
+        )
+
+@router.message(Command("help"))
+async def cmd_help(message: Message) -> None:
+    """Команда /help — справка по возможностям бота."""
+    await message.answer(
+        "📚 <b>Помощь</b>\n\n"
+        "Используй кнопки меню или команды:\n"
+        "/start — начать / открыть меню\n"
+        "/help — эта справка\n"
+        "/profile — мой профиль\n"
+        "/stats — мой прогресс\n\n"
+        "Для администраторов доступна команда /admin.",
+        parse_mode="HTML",
+        reply_markup=main_menu(),
+    )

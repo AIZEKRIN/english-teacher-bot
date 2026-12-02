@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+.env.*
+!.env.example
+logs/
+*.log
+*.db
+*.db-*
+data/
+.venv/
+venv/
+
+# AI tooling / dumps
+.agent-teams/
+.continue/
+.kilo/
+my-agent-*/
+structure.txt
+*.egg-info/

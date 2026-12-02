@@ -1,0 +1,342 @@
+"""Фоновые задачи: слово дня (ежедневно 9:00), напоминания о повторении
+(ежедневно 19:00) и еженедельный отчёт (вс 20:00, МСК)."""
+import asyncio
+import logging
+from datetime import datetime
+
+from aiogram import Bot
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from src.application.unit_of_work import UnitOfWork
+from src.domain.ranks import get_rank_emoji
+
+logger = logging.getLogger(__name__)
+
+# «Слово дня»: слово выбирается по номеру дня в году — каждый день новое.
+# Расширяй список, чтобы цикл повторялся реже!
+WORDS_OF_THE_DAY: list[dict] = [
+    {
+        "word": "serendipity",
+        "translation": "счастливая случайность",
+        "definition": "a pleasant surprise; finding something good by chance",
+        "example": "Meeting my old friend at the airport was pure serendipity.",
+        "example_translation": "Встреча со старым другом в аэропорту была чистой воды счастливой случайностью.",
+    },
+    {
+        "word": "resilient",
+        "translation": "стойкий, жизнерадостный несмотря на трудности",
+        "definition": "able to recover quickly from difficult conditions",
+        "example": "Children are often remarkably resilient.",
+        "example_translation": "Дети часто удивительно стойкие.",
+    },
+    {
+        "word": "inevitable",
+        "translation": "неизбежный",
+        "definition": "certain to happen; unavoidable",
+        "example": "Change is inevitable, so embrace it.",
+        "example_translation": "Изменения неизбежны, так что прими их.",
+    },
+    {
+        "word": "gregarious",
+        "translation": "общительный, компанейский",
+        "definition": "fond of company; sociable",
+        "example": "My brother is a gregarious party animal.",
+        "example_translation": "Мой брат — общительный заводила.",
+    },
+    {
+        "word": "ephemeral",
+        "translation": "мимолётный, недолговечный",
+        "definition": "lasting for a very short time",
+        "example": "Fame on social media is often ephemeral.",
+        "example_translation": "Слава в соцсетях часто мимолётна.",
+    },
+    {
+        "word": "meticulous",
+        "translation": "дотошный, кропотливый",
+        "definition": "showing great attention to detail; very careful",
+        "example": "She is meticulous about her work.",
+        "example_translation": "Она дотошно относится к своей работе.",
+    },
+    {
+        "word": "ambivalent",
+        "translation": "испытывающий противоречивые чувства",
+        "definition": "having mixed feelings about something",
+        "example": "I feel ambivalent about moving to a new city.",
+        "example_translation": "Я испытываю противоречивые чувства по поводу переезда в новый город.",
+    },
+    {
+        "word": "ubiquitous",
+        "translation": "повсеместный, встречающийся везде",
+        "definition": "present or found everywhere",
+        "example": "Smartphones have become ubiquitous.",
+        "example_translation": "Смартфоны стали повсеместными.",
+    },
+    {
+        "word": "pragmatic",
+        "translation": "прагматичный, практичный",
+        "definition": "dealing with problems in a practical rather than theoretical way",
+        "example": "We need a pragmatic approach to this issue.",
+        "example_translation": "Нам нужен прагматичный подход к этой проблеме.",
+    },
+    {
+        "word": "eloquent",
+        "translation": "красноречивый, выразительный",
+        "definition": "fluent and persuasive in speech or writing",
+        "example": "She gave an eloquent speech at the ceremony.",
+        "example_translation": "Она произнесла красноречивую речь на церемонии.",
+    },
+    {
+        "word": "tenacious",
+        "translation": "цепкий, упорный",
+        "definition": "holding firmly to something; persistent",
+        "example": "He is a tenacious defender of his ideas.",
+        "example_translation": "Он упорно отстаивает свои идеи.",
+    },
+    {
+        "word": "juxtapose",
+        "translation": "ставить рядом, сопоставлять",
+        "definition": "to place side by side for comparison",
+        "example": "The film juxtaposes wealth and poverty.",
+        "example_translation": "В фильме богатство и бедность поставлены рядом.",
+    },
+    {
+        "word": "altruistic",
+        "translation": "альтруистичный, самоотверженный",
+        "definition": "selflessly concerned for the well-being of others",
+        "example": "Her altruistic deeds inspired the whole town.",
+        "example_translation": "Её самоотверженные поступки вдохновили весь город.",
+    },
+    {
+        "word": "nonchalant",
+        "translation": "беззаботный, невозмутимый",
+        "definition": "feeling or appearing casually calm and relaxed",
+        "example": "He gave a nonchalant shrug and walked away.",
+        "example_translation": "Он невозмутимо пожал плечами и ушёл.",
+    },
+]
+
+
+def _daily_word() -> dict:
+    """Слово дня — по номеру дня в году (каждый день новое, цикл по списку)."""
+    day_of_year = datetime.now().timetuple().tm_yday
+    return WORDS_OF_THE_DAY[day_of_year % len(WORDS_OF_THE_DAY)]
+
+
+def _render_daily_word() -> str:
+    w = _daily_word()
+    return (
+        "📖 <b>Слово дня</b>\n\n"
+        f"🇬🇧 <b>{w['word']}</b> — {w['translation']}\n\n"
+        f"📝 {w['definition']}\n\n"
+        f"💬 <i>{w['example']}</i>\n"
+        f"   <i>{w['example_translation']}</i>"
+    )
+
+
+# ═══════════════════════════════════════════════
+# Задачи
+# ═══════════════════════════════════════════════
+async def send_daily_word(bot: Bot, session_factory) -> None:
+    """Ежедневно в 9:00 — слово дня всем пользователям."""
+    async with session_factory() as session:
+        uow = UnitOfWork(session)
+        user_ids = await uow.users.get_all_user_ids()
+
+    text = _render_daily_word()
+    sent, failed = 0, 0
+    for uid in user_ids:
+        try:
+            await bot.send_message(uid, text, parse_mode="HTML")
+            sent += 1
+        except Exception as e:
+            failed += 1
+            logger.debug("SCHED: слово дня не доставлено %d: %s", uid, e)
+    logger.info("SCHED: слово дня отправлено %d пользователям (ошибок: %d)", sent, failed)
+
+
+async def send_weekly_reports(bot: Bot, session_factory) -> None:
+    """Каждое воскресенье в 20:00 — отчёт за неделю всем пользователям."""
+    async with session_factory() as session:
+        uow = UnitOfWork(session)
+        users = await uow.users.get_leaderboard(limit=10000)
+
+        # Статистики могут быть недоступны (методы в репозиториях) —
+        # не даём одному пользователю сломать рассылку всем
+        async def _count(factory) -> int:
+            try:
+                return int(await factory())
+            except AttributeError:
+                return 0
+
+        stats: dict[int, dict] = {}
+        for user in users:
+            uid = user.user_id
+            stats[uid] = {
+                "lessons": await _count(lambda: uow.lessons.count_completed(uid)),
+                "words": await _count(lambda: uow.vocabulary.count_words(uid)),
+                "duel_wins": await _count(lambda: uow.duels.count_wins(uid)),
+            }
+
+    sent, failed = 0, 0
+    for user in users:
+        uid = user.user_id
+        s = stats.get(uid, {"lessons": 0, "words": 0, "duel_wins": 0})
+        emoji = get_rank_emoji(user.rank)
+        text = (
+            "📊 <b>Еженедельный отчёт</b>\n\n"
+            f"🏷 {user.full_name or 'Без имени'}\n"
+            f"{emoji} Ранг: <b>{user.rank}</b> — ⭐ {user.xp} XP\n"
+            f"🔥 Стрик: {user.streak} дней (рекорд: {user.max_streak})\n\n"
+            f"📚 Уроков пройдено: <b>{s['lessons']}</b>\n"
+            f"📖 Слов в словаре: <b>{s['words']}</b>\n"
+            f"⚔️ Дуэлей выиграно: <b>{s['duel_wins']}</b>\n\n"
+            "Отличная неделя! Так держать 💪"
+        )
+        try:
+            await bot.send_message(uid, text, parse_mode="HTML")
+            sent += 1
+        except Exception as e:
+            failed += 1
+            logger.debug("SCHED: отчёт не доставлен %d: %s", uid, e)
+    logger.info("SCHED: отчёт отправлен %d пользователям (ошибок: %d)", sent, failed)
+
+
+def _plural_words(n: int) -> str:
+    """Русская плюрализация: 1 слово / 2 слова / 5 слов."""
+    if n % 10 == 1 and n % 100 != 11:
+        return "слово"
+    if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):
+        return "слова"
+    return "слов"
+
+
+async def send_review_reminders(bot: Bot, session_factory) -> None:
+    """Ежедневно в 19:00 — напоминание пользователям со словами на повторение (SM-2).
+
+    Данные берутся через репозиторий словаря (SQL не пишется в планировщике).
+    """
+    async with session_factory() as session:
+        uow = UnitOfWork(session)
+        due = await uow.vocabulary.get_due_counts_by_user()
+
+    kb = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="🔄 Повторить сейчас", callback_data="vocab:review")
+    ]])
+    sent, failed = 0, 0
+    for uid, count in due:
+        text = (
+            f"Привет! У тебя есть <b>{count}</b> {_plural_words(count)}, "
+            "которые пора повторить. Не теряй прогресс!"
+        )
+        try:
+            await bot.send_message(uid, text, reply_markup=kb, parse_mode="HTML")
+            sent += 1
+        except Exception as e:
+            failed += 1
+            logger.warning("SCHED: напоминание о повторении не доставлено %d: %s", uid, e)
+        # Мягкий троттлинг рассылки, чтобы не упираться во flood-лимит Telegram.
+        await asyncio.sleep(0.05)
+    logger.info("SCHED: напоминания о повторении отправлены %d пользователям (ошибок: %d)", sent, failed)
+
+
+async def recover_duels(bot: Bot, session_factory) -> None:
+    """Восстанавливает таймеры активных дуэлей после рестарта процесса."""
+    async with session_factory() as session:
+        from src.application.unit_of_work import UnitOfWork
+        from src.application.services.duel_service import DuelService
+        service=DuelService(UnitOfWork(session))
+        expired=await service.recover_expired()
+    from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+    for item in expired:
+        if item["finished"]:
+            for uid in (item["player1_id"],item["player2_id"]):
+                if uid:
+                    try: await bot.send_message(uid,f"⚔️ Дуэль #{item['duel_id']} завершена по таймауту после восстановления бота.")
+                    except Exception: pass
+        elif item.get("next_question") is not None:
+            qn=item["next_question"]; q=item["questions"][qn]
+            kb=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=str(opt),callback_data=f"dans:{item['duel_id']}:{qn}:{i}")] for i,opt in enumerate(q["options"])])
+            text=f"⚔️ <b>Вопрос {qn+1}/{len(item['questions'])}</b>  ⏱️ 15 сек!\n\n{q['question']}"
+            for uid in (item["player1_id"],item["player2_id"]):
+                if uid:
+                    try: await bot.send_message(uid,text,reply_markup=kb,parse_mode="HTML")
+                    except Exception: pass
+            async with session_factory() as session:
+                service=DuelService(UnitOfWork(session)); await service.set_question_deadline(item["duel_id"],qn,15)
+
+
+# ═══════════════════════════════════════════════
+# Фабрика планировщика
+# ═══════════════════════════════════════════════
+def create_scheduler(bot: Bot, session_factory) -> AsyncIOScheduler:
+    """Создаёт и настраивает APScheduler (МСК)."""
+    scheduler = AsyncIOScheduler(timezone="Europe/Moscow")
+
+    scheduler.add_job(
+        send_daily_word,
+        "cron",
+        hour=9,
+        minute=0,
+        args=[bot, session_factory],
+        id="daily_word",
+        name="Слово дня 9:00",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        recover_duels,
+        "interval",
+        hours=1,
+        args=[bot, session_factory],
+        id="duel_recovery",
+        name="Восстановление таймеров дуэлей",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    scheduler.add_job(
+        send_review_reminders,
+        "cron",
+        hour=19,
+        minute=0,
+        args=[bot, session_factory],
+        id="review_reminders",
+        name="Напоминание о повторении слов 19:00",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        send_weekly_reports,
+        "cron",
+        day_of_week="sun",
+        hour=20,
+        minute=0,
+        args=[bot, session_factory],
+        id="weekly_report",
+        name="Еженедельный отчёт (вс 20:00)",
+        replace_existing=True,
+    )
+
+    logger.info("SCHED: планировщик настроен (слово дня 9:00, напоминания о повторении 19:00, восстановление дуэлей каждый час, отчёт вс 20:00 МСК)")
+    _set_scheduler(scheduler)
+    return scheduler
+
+
+_scheduler_ref = None
+
+def _set_scheduler(scheduler: AsyncIOScheduler) -> None:
+    global _scheduler_ref
+    _scheduler_ref = scheduler
+
+
+def get_scheduler_snapshot() -> list[dict]:
+    if _scheduler_ref is None:
+        return []
+    result = []
+    for job in _scheduler_ref.get_jobs():
+        result.append({
+            "id": job.id,
+            "name": job.name,
+            "next_run_time": str(job.next_run_time or "—"),
+        })
+    return result
