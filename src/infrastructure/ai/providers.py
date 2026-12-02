@@ -99,14 +99,34 @@ class OllamaProvider:
 
 
 class OpenAICompatibleProvider:
-    def __init__(self, name: str, settings, *, api_key: str | None, base_url: str | None, model: str, proxy: str | None):
+    def __init__(
+        self,
+        name: str,
+        settings,
+        *,
+        api_key: str | None,
+        base_url: str | None,
+        model: str,
+        proxy: str | None,
+        smart_model: str | None = None,
+        smart_threshold_tokens: int = 700,
+    ):
         self.name = name
         self.settings = settings
         self.model = model
+        # Опциональная «умная» модель для длинных ответов (эссе, разборы):
+        # если max_tokens >= порога — используем её вместо быстрой.
+        self.smart_model = smart_model
+        self.smart_threshold_tokens = smart_threshold_tokens
         self._client = None
         self._api_key = api_key
         self._base_url = base_url
         self._proxy = proxy
+
+    def _select_model(self, max_tokens: int) -> str:
+        if self.smart_model and max_tokens >= self.smart_threshold_tokens:
+            return self.smart_model
+        return self.model
 
     @property
     def configured(self) -> bool:
@@ -148,7 +168,7 @@ class OpenAICompatibleProvider:
         started = time.monotonic()
         try:
             response = await client.chat.completions.create(
-                model=self.model,
+                model=self._select_model(max_tokens),
                 messages=messages,
                 max_tokens=max_tokens,
                 temperature=temperature,

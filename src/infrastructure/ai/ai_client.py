@@ -19,6 +19,16 @@ class AIClient:
     def __init__(self, settings: Settings):
         self._settings = settings
         self._ollama = OllamaProvider(settings)
+        # RouterAI — приоритетный облачный провайдер (OpenAI-совместимый).
+        # Прокси намеренно None: хостинг в РФ, Tor/прокси только сломает доступ.
+        self._routerai = OpenAICompatibleProvider(
+            "routerai", settings,
+            api_key=settings.routerai_api_key,
+            base_url=settings.routerai_base_url,
+            model=settings.routerai_model,
+            proxy=None,
+            smart_model=settings.routerai_smart_model,
+        )
         self._gemini = OpenAICompatibleProvider(
             "gemini", settings,
             api_key=settings.gemini_api_key,
@@ -29,11 +39,17 @@ class AIClient:
         self._openai = OpenAICompatibleProvider(
             "openai", settings,
             api_key=settings.openai_api_key,
-            base_url=None,
+            base_url=settings.openai_base_url,
             model=settings.openai_model,
             proxy=settings.effective_openai_proxy,
         )
         adapters = [
+            ProviderAdapter(
+                "routerai",
+                ProviderState(settings.routerai_enabled, self._routerai.configured),
+                self._routerai.chat,
+                self._routerai.health,
+            ),
             ProviderAdapter(
                 "ollama",
                 ProviderState(settings.ollama_enabled, bool(settings.ollama_host and (settings.ollama_fast_model or settings.ollama_model))),
@@ -179,6 +195,7 @@ class AIClient:
         return self._router.snapshot()
 
     async def close(self) -> None:
+        await self._routerai.close()
         await self._ollama.close()
         await self._gemini.close()
         await self._openai.close()
