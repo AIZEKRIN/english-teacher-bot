@@ -7,7 +7,6 @@
 """
 import asyncio
 import logging
-import os
 import signal
 import sys
 
@@ -39,13 +38,12 @@ logger = logging.getLogger(__name__)
 
 load_dotenv()
 
-PROXY_URL = os.getenv("TELEGRAM_PROXY", "").strip() or None
 
-
-def _build_session() -> AiohttpSession:
-    if PROXY_URL:
-        logger.info("🌐 Используется прокси: %s", PROXY_URL)
-        return AiohttpSession(proxy=PROXY_URL)
+def _build_session(proxy_url: str | None) -> AiohttpSession:
+    """Сессия Telegram: HTTP/SOCKS-прокси из settings.telegram_proxy (.env)."""
+    if proxy_url:
+        logger.info("🌐 Используется прокси: %s", proxy_url)
+        return AiohttpSession(proxy=proxy_url)
     logger.info("🌐 Прямое подключение (без прокси)")
     return AiohttpSession()
 
@@ -65,7 +63,7 @@ def _is_proxy_error(exc: BaseException) -> bool:
     )
 
 
-async def _start_with_retry(bot: Bot, dp: Dispatcher, max_attempts: int = 5):
+async def _start_with_retry(bot: Bot, dp: Dispatcher, max_attempts: int = 5, proxy_url: str | None = None):
     for attempt in range(1, max_attempts + 1):
         try:
             logger.info("🚀 Попытка подключения %d/%d...", attempt, max_attempts)
@@ -79,8 +77,8 @@ async def _start_with_retry(bot: Bot, dp: Dispatcher, max_attempts: int = 5):
                 await asyncio.sleep(wait)
             else:
                 logger.error("❌ Не удалось подключиться после %d попыток.", max_attempts)
-                if PROXY_URL:
-                    logger.error("   Проверь, что прокси запущен: %s", PROXY_URL)
+                if proxy_url:
+                    logger.error("   Проверь, что прокси запущен: %s", proxy_url)
                 else:
                     logger.error("   Проверь интернет / VPN.")
                 raise
@@ -88,11 +86,11 @@ async def _start_with_retry(bot: Bot, dp: Dispatcher, max_attempts: int = 5):
             if _is_proxy_error(exc):
                 logger.error("")
                 logger.error("═" * 60)
-                logger.error("❌ ПРОКСИ НЕДОСТУПЕН: %s", PROXY_URL)
+                logger.error("❌ ПРОКСИ НЕДОСТУПЕН: %s", proxy_url)
                 logger.error("═" * 60)
                 logger.error("Что делать:")
-                logger.error("  1. Запусти Tor Browser (порт 9150)")
-                logger.error("  2. Или запусти другой прокси (Clash/V2Ray на 7890)")
+                logger.error("  1. Запусти локальный прокси (tgwsapiproxy на 8080)")
+                logger.error("  2. Или другой прокси (Tor 9150 / Clash-V2Ray 7890)")
                 logger.error("  3. Или закомментируй TELEGRAM_PROXY в .env")
                 logger.error("═" * 60)
                 raise
@@ -116,7 +114,7 @@ async def main() -> None:
     seed_stats = await ensure_seed_content(engine)
     logger.info("🗄️ База данных проверена/инициализирована: уроков=%d, вопросов=%d", seed_stats["lessons"], seed_stats["tests"])
 
-    tg_session = _build_session()
+    tg_session = _build_session(settings.telegram_proxy)
     bot = Bot(
         token=settings.bot_token,
         session=tg_session,
@@ -209,7 +207,7 @@ async def main() -> None:
     dp.shutdown.register(_shutdown)
 
     logger.info("🚀 Бот запущен! Нажми Ctrl+C для остановки.")
-    await _start_with_retry(bot, dp)
+    await _start_with_retry(bot, dp, proxy_url=settings.telegram_proxy)
 
 
 if __name__ == "__main__":

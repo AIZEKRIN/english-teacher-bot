@@ -49,6 +49,14 @@ class Settings(BaseSettings):
     ai_health_ttl: int = Field(default=60, alias="AI_HEALTH_TTL")
     ai_fallback_cooldown: int = Field(default=60, alias="AI_FALLBACK_COOLDOWN")
     telegram_proxy: str | None = Field(default=None, alias="TELEGRAM_PROXY")
+
+    @field_validator("telegram_proxy", mode="before")
+    @classmethod
+    def empty_proxy_to_none(cls, v):
+        """Пустая строка в .env означает 'без прокси'."""
+        if isinstance(v, str) and not v.strip():
+            return None
+        return v.strip() if isinstance(v, str) else v
     ollama_host: str = Field(default="http://localhost:11434", alias="OLLAMA_HOST")
     ollama_model: str = Field(default="qwen3:8b", alias="OLLAMA_MODEL")
     # Model routing: fast for normal chats, smart for deep explanations
