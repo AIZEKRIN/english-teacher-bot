@@ -38,7 +38,13 @@ __all__ = [
     "PlacementProfileORM",
     "KnowledgeNodeORM",
     "LearnerKnowledgeORM",
+    "AdminAuditORM",
+    "PaymentORM",
+    "AppSettingORM",
 ]
 
 from src.infrastructure.db.models.ai_usage_orm import AIUsageORM
 from src.infrastructure.db.models.learner_memory_orm import LearnerMemoryORM
+from src.infrastructure.db.models.admin_audit_orm import AdminAuditORM
+from src.infrastructure.db.models.payment_orm import PaymentORM
+from src.infrastructure.db.models.app_setting_orm import AppSettingORM

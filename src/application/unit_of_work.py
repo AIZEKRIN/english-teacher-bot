@@ -14,6 +14,9 @@ from src.infrastructure.db.repositories import (
     KnowledgeRepository,
     AIUsageRepository,
     MemoryRepository,
+    AdminAuditRepository,
+    PaymentRepository,
+    AppSettingsRepository,
 )
 
 
@@ -33,6 +36,9 @@ class UnitOfWork:
         self.knowledge = KnowledgeRepository(session)
         self.ai_usage = AIUsageRepository(session)
         self.memory = MemoryRepository(session)
+        self.admin_audit = AdminAuditRepository(session)
+        self.payments = PaymentRepository(session)
+        self.app_settings = AppSettingsRepository(session)
 
     async def commit(self) -> None:
         await self._session.commit()

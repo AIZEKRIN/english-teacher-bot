@@ -18,7 +18,7 @@ def main_menu() -> ReplyKeyboardMarkup:
             [KeyboardButton(text="🎵 Песни"), KeyboardButton(text="👤 Профиль")],
             [KeyboardButton(text="🏆 Турниры"), KeyboardButton(text="🧭 Мой уровень")],
             [KeyboardButton(text="🧠 Knowledge Map"), KeyboardButton(text="📊 Прогресс")],
-            [KeyboardButton(text="🏆 Топ")],
+            [KeyboardButton(text="🏆 Топ"), KeyboardButton(text="⭐ Купить Premium")],
         ],
         resize_keyboard=True,
     )

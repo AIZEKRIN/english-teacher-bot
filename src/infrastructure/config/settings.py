@@ -26,7 +26,15 @@ class Settings(BaseSettings):
     openai_api_key: str | None = Field(default=None, alias="OPENAI_API_KEY")
     openai_proxy: str | None = Field(default=None, alias="OPENAI_PROXY")
     openai_model: str = Field(default="gpt-4o-mini", alias="OPENAI_MODEL")
+    openai_base_url: str | None = Field(default=None, alias="OPENAI_BASE_URL")
     openai_enabled: bool = Field(default=True, alias="OPENAI_ENABLED")
+    # RouterAI: облачный OpenAI-совместимый агрегатор (приоритетный провайдер).
+    # Хостинг в РФ — прокси не нужен и намеренно не наследуется от Telegram/Tor.
+    routerai_enabled: bool = Field(default=True, alias="ROUTERAI_ENABLED")
+    routerai_api_key: str | None = Field(default=None, alias="ROUTERAI_API_KEY")
+    routerai_base_url: str = Field(default="https://routerai.ru/api/v1", alias="ROUTERAI_BASE_URL")
+    routerai_model: str = Field(default="openai/gpt-4o-mini", alias="ROUTERAI_MODEL")
+    routerai_smart_model: str = Field(default="anthropic/claude-haiku-4.5", alias="ROUTERAI_SMART_MODEL")
     gemini_api_key: str | None = Field(default=None, alias="GEMINI_API_KEY")
     gemini_model: str = Field(default="gemini-3.8-flash", alias="GEMINI_MODEL")
     gemini_base_url: str = Field(default="https://generativelanguage.googleapis.com/v1beta/openai/", alias="GEMINI_BASE_URL")
@@ -34,7 +42,7 @@ class Settings(BaseSettings):
     gemini_enabled: bool = Field(default=True, alias="GEMINI_ENABLED")
     ollama_enabled: bool = Field(default=True, alias="OLLAMA_ENABLED")
     ai_provider: str = Field(default="auto", alias="AI_PROVIDER")
-    ai_primary_provider: str = Field(default="ollama", alias="AI_PRIMARY_PROVIDER")
+    ai_primary_provider: str = Field(default="routerai", alias="AI_PRIMARY_PROVIDER")
     ai_fallback_enabled: bool = Field(default=True, alias="AI_FALLBACK_ENABLED")
     ai_provider_timeout: float = Field(default=30.0, alias="AI_PROVIDER_TIMEOUT")
     ollama_timeout: float = Field(default=8.0, alias="OLLAMA_TIMEOUT")
@@ -64,6 +72,11 @@ class Settings(BaseSettings):
     ai_premium_daily_requests: int = Field(default=500, alias="AI_PREMIUM_DAILY_REQUESTS")
     ai_enabled: bool = Field(default=True, alias="AI_ENABLED")
 
+    # Premium (Telegram Stars). Цена по умолчанию; актуальная — в app_settings,
+    # меняется из админки без перезапуска.
+    premium_price_stars: int = Field(default=500, alias="PREMIUM_PRICE_STARS")
+    premium_days: int = Field(default=30, alias="PREMIUM_DAYS")
+
     # Production
     health_host: str = Field(default="0.0.0.0", alias="HEALTH_HOST")
     health_port: int = Field(default=8080, alias="HEALTH_PORT")
@@ -85,6 +98,10 @@ class Settings(BaseSettings):
     @property
     def is_openai_configured(self) -> bool:
         return bool(self.openai_api_key)
+
+    @property
+    def is_routerai_configured(self) -> bool:
+        return bool(self.routerai_api_key and self.routerai_base_url)
 
     @property
     def effective_openai_proxy(self) -> str | None:

@@ -14,6 +14,13 @@ from src.presentation.handlers.assessment import router as assessment_router
 from src.presentation.handlers.knowledge_map import router as knowledge_map_router
 from src.presentation.handlers.progress import router as progress_router
 from src.presentation.handlers.admin import router as admin_router
+from src.presentation.handlers.premium import router as premium_router
+from src.presentation.filters import IsAdmin
+
+# Безопасность: весь админ-роутер (команды, callback-кнопки и будущие
+# FSM-состояния) доступен только администраторам.
+admin_router.message.filter(IsAdmin())
+admin_router.callback_query.filter(IsAdmin())
 
 
 def get_routers() -> list[Router]:
@@ -23,6 +30,7 @@ def get_routers() -> list[Router]:
         knowledge_map_router,
         progress_router,
         admin_router,
+        premium_router,
         base_router,
         profile_router,
         lessons_router,

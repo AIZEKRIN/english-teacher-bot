@@ -24,11 +24,23 @@ class AIService:
         async with self._uow:
             row = await self._uow.ai_usage.get_today(user_id)
             used = row.requests if row else 0
-            limit = (
-                self._settings.ai_premium_daily_requests
-                if user_id in self._settings.admin_ids
-                else self._settings.ai_free_daily_requests
-            )
+            limit = self._settings.ai_free_daily_requests
+            if user_id in self._settings.admin_ids:
+                limit = self._settings.ai_premium_daily_requests
+            else:
+                # Premium-подписка (ручная выдача или оплата Stars) расширяет квоту.
+                user = await self._uow.users.get_by_telegram_id(user_id)
+                if user is not None and user.is_premium:
+                    until = user.premium_until
+                    if until is None:
+                        limit = self._settings.ai_premium_daily_requests
+                    else:
+                        from datetime import UTC, datetime
+
+                        if until.tzinfo is None:
+                            until = until.replace(tzinfo=UTC)
+                        if until > datetime.now(UTC):
+                            limit = self._settings.ai_premium_daily_requests
             if used >= limit:
                 raise RuntimeError(
                     f"Дневной лимит AI исчерпан: {limit} запросов. Попробуй завтра."

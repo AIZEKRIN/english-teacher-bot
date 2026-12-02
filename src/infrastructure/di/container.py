@@ -7,6 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from src.application.services.ai_service import AIService
 from src.application.services.admin_service import AdminService
+from src.application.services.admin_actions_service import AdminActionsService
+from src.application.services.premium_service import PremiumService
 from src.application.services.assessment_service import AssessmentService
 from src.application.services.adaptive_learning_service import AdaptiveLearningService
 from src.application.services.duel_service import DuelService
@@ -130,6 +132,19 @@ class AppProvider(Provider):
     @provide(scope=Scope.REQUEST)
     def get_admin_service(self, uow: UnitOfWork, ai_client: AIClient, settings: Settings) -> AdminService:
         return AdminService(uow, ai_client, settings)
+
+    @provide(scope=Scope.REQUEST)
+    def get_admin_actions_service(
+        self,
+        uow: UnitOfWork,
+        settings: Settings,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> AdminActionsService:
+        return AdminActionsService(uow, settings, session_factory)
+
+    @provide(scope=Scope.REQUEST)
+    def get_premium_service(self, uow: UnitOfWork, settings: Settings) -> PremiumService:
+        return PremiumService(uow, settings)
 
     @provide(scope=Scope.REQUEST)
     def get_duel_service(self, uow: UnitOfWork) -> DuelService:

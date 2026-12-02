@@ -26,7 +26,13 @@ __all__ = [
     "PlacementRepository",
     "MistakeRepository",
     "KnowledgeRepository",
+    "AdminAuditRepository",
+    "PaymentRepository",
+    "AppSettingsRepository",
 ]
 
 from src.infrastructure.db.repositories.ai_usage_repository import AIUsageRepository
 from src.infrastructure.db.repositories.memory_repository import MemoryRepository
+from src.infrastructure.db.repositories.admin_audit_repository import AdminAuditRepository
+from src.infrastructure.db.repositories.payment_repository import PaymentRepository
+from src.infrastructure.db.repositories.app_settings_repository import AppSettingsRepository
