@@ -25,3 +25,12 @@ class AppSettingsRepository:
         else:
             row.value = value
         await self._session.flush()
+
+    async def delete(self, key: str) -> None:
+        result = await self._session.execute(
+            select(AppSettingORM).where(AppSettingORM.key == key)
+        )
+        row = result.scalar_one_or_none()
+        if row is not None:
+            await self._session.delete(row)
+            await self._session.flush()

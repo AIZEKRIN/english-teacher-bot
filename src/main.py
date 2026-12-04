@@ -176,6 +176,20 @@ async def main() -> None:
     container = build_container(settings=settings, engine=engine)
     setup_dishka(container=container, router=dp, auto_inject=True)
 
+    # Приоритет настроек ИИ: app_settings (БД) → .env. Накладываем оверрайды
+    # из админки на живой AIClient сразу при старте.
+    try:
+        from src.application.services.ai_management_service import AIManagementService
+        from src.application.unit_of_work import UnitOfWork
+        from src.infrastructure.ai.ai_client import AIClient
+
+        ai_client = await container.get(AIClient)
+        async with session_factory() as session:
+            ai_mgmt = AIManagementService(UnitOfWork(session), settings, ai_client)
+            await ai_mgmt.apply_db_overrides()
+    except Exception:
+        logger.exception("⚠️ Не удалось применить настройки ИИ из БД; используем .env")
+
     health_runner = await start_health_server(settings.health_host, settings.health_port)
     logger.info("❤️ Health server: http://%s:%d/health", settings.health_host, settings.health_port)
 

@@ -191,6 +191,32 @@ class AIClient:
     async def health_snapshot(self, *, force: bool = False) -> dict[str, dict[str, Any]]:
         return await self._router.health(force=force)
 
+    async def update_routerai(
+        self,
+        *,
+        api_key: str | None = None,
+        model: str | None = None,
+        smart_model: str | None = None,
+    ) -> None:
+        """Runtime-смена ключа/модели RouterAI (админка) без перезапуска.
+
+        Обновляет провайдер и состояние роутера: configured пересчитывается,
+        cooldown/billing-блокировки сбрасываются — новый ключ должен получить
+        шанс сразу.
+        """
+        await self._routerai.update_credentials(api_key=api_key, model=model, smart_model=smart_model)
+        adapter = self._router.adapters.get("routerai")
+        if adapter is not None:
+            adapter.state.configured = self._routerai.configured
+            adapter.state.cooldown_until = 0.0
+            adapter.state.blocked_reason = None
+            adapter.state.last_error = None
+        logger.info(
+            "AI: RouterAI обновлён runtime (model=%s, configured=%s)",
+            self._routerai.model,
+            self._routerai.configured,
+        )
+
     def router_snapshot(self) -> dict[str, Any]:
         return self._router.snapshot()
 

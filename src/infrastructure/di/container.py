@@ -6,6 +6,7 @@ from dishka import Provider, Scope, provide
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from src.application.services.ai_service import AIService
+from src.application.services.ai_management_service import AIManagementService
 from src.application.services.admin_service import AdminService
 from src.application.services.admin_actions_service import AdminActionsService
 from src.application.services.premium_service import PremiumService
@@ -145,6 +146,12 @@ class AppProvider(Provider):
     @provide(scope=Scope.REQUEST)
     def get_premium_service(self, uow: UnitOfWork, settings: Settings) -> PremiumService:
         return PremiumService(uow, settings)
+
+    @provide(scope=Scope.REQUEST)
+    def get_ai_management_service(
+        self, uow: UnitOfWork, settings: Settings, ai_client: AIClient
+    ) -> AIManagementService:
+        return AIManagementService(uow, settings, ai_client)
 
     @provide(scope=Scope.REQUEST)
     def get_duel_service(self, uow: UnitOfWork) -> DuelService:

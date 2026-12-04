@@ -15,6 +15,7 @@ from dishka.integrations.aiogram import FromDishka
 
 from src.application.services.admin_service import AdminService
 from src.application.services.admin_actions_service import AdminActionsService
+from src.application.services.ai_management_service import AIManagementService, POPULAR_MODELS
 from src.application.services.premium_service import PremiumService
 from src.infrastructure.config.settings import Settings
 
@@ -30,6 +31,7 @@ class AdminFSM(StatesGroup):
     premium_days = State()
     broadcast_text = State()
     price_edit = State()
+    ai_key_edit = State()
 
 
 CANCEL_TEXT = "❌ Отмена"
@@ -66,6 +68,7 @@ def _menu() -> InlineKeyboardMarkup:
                 InlineKeyboardButton(text="⭐ Управление Premium", callback_data="admin:premium"),
                 InlineKeyboardButton(text="📜 Журнал", callback_data="admin:audit"),
             ],
+            [InlineKeyboardButton(text="🤖 Управление ИИ", callback_data="admin:aimgr")],
             [InlineKeyboardButton(text="🔄 Обновить", callback_data="admin:refresh")],
         ]
     )
@@ -122,6 +125,7 @@ async def admin_callback(
     service: FromDishka[AdminService],
     actions: FromDishka[AdminActionsService],
     premium_service: FromDishka[PremiumService],
+    ai_mgmt: FromDishka[AIManagementService],
 ) -> None:
     if not await _guard_callback(callback, settings):
         return
@@ -249,6 +253,11 @@ async def admin_callback(
             [InlineKeyboardButton(text="💰 Изменить цену", callback_data="adm:price")],
             [InlineKeyboardButton(text="⬅️ Админка", callback_data="admin:home")],
         ])
+        await callback.message.edit_text(text, reply_markup=kb, parse_mode="HTML")
+        await callback.answer()
+        return
+    elif action == "aimgr":
+        text, kb = await _render_ai_management(ai_mgmt)
         await callback.message.edit_text(text, reply_markup=kb, parse_mode="HTML")
         await callback.answer()
         return
@@ -535,6 +544,181 @@ async def admin_broadcast_send(
     asyncio.create_task(
         _run_broadcast(callback.bot, actions, callback.from_user.id, callback.message.chat.id, text, audience)
     )
+# ═══════════════════════════════════════════════
+# Управление ИИ (ключ/модель в app_settings, runtime без рестарта)
+# ═══════════════════════════════════════════════
+
+async def _render_ai_management(ai_mgmt: AIManagementService) -> tuple[str, InlineKeyboardMarkup]:
+    st = await ai_mgmt.status()
+    key_line = (
+        f"🔑 Ключ: <b>настроен</b> (<code>{escape(st['key_masked'])}</code>, источник: {st['key_source']})"
+        if st["key_configured"]
+        else "🔑 Ключ: <b>НЕ настроен</b>"
+    )
+    text = (
+        "🤖 <b>Управление ИИ</b>\n\n"
+        f"Провайдер: <b>{st['provider']}</b> ({'включён' if st['enabled'] else 'выключен'})\n"
+        f"🧠 Модель: <b>{escape(st['model'])}</b> (источник: {st['model_source']})\n"
+        f"{key_line}\n\n"
+        "<i>Изменения применяются сразу, без перезапуска бота.\n"
+        "Приоритет: значения из БД → .env как fallback.</i>"
+    )
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🔑 Изменить API-ключ", callback_data="adm:aikey")],
+        [InlineKeyboardButton(text="🧠 Выбрать модель", callback_data="adm:aimodel")],
+        [InlineKeyboardButton(text="📊 Статистика", callback_data="adm:aistats")],
+        [InlineKeyboardButton(text="♻️ Сбросить к .env", callback_data="adm:aireset")],
+        [InlineKeyboardButton(text="⬅️ Админка", callback_data="admin:home")],
+    ])
+    return text, kb
+
+
+@router.callback_query(F.data == "adm:aikey")
+async def admin_ai_key_start(
+    callback: CallbackQuery,
+    state: FSMContext,
+    settings: FromDishka[Settings],
+) -> None:
+    if not await _guard_callback(callback, settings):
+        return
+    await state.set_state(AdminFSM.ai_key_edit)
+    await callback.message.answer(
+        "🔑 Отправь новый <b>RouterAI API-ключ</b> сообщением.\n\n"
+        "⚠️ После отправки удали сообщение с ключом из чата (Telegram хранит историю).\n"
+        f"Для выхода: {CANCEL_TEXT}",
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.message(AdminFSM.ai_key_edit, F.text == CANCEL_TEXT)
+async def admin_ai_key_cancel(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await message.answer("❌ Ввод отменён.", reply_markup=_menu(), parse_mode="HTML")
+
+
+@router.message(AdminFSM.ai_key_edit, F.text)
+async def admin_ai_key_apply(
+    message: Message,
+    state: FSMContext,
+    ai_mgmt: FromDishka[AIManagementService],
+    actions: FromDishka[AdminActionsService],
+) -> None:
+    raw = (message.text or "").strip()
+    try:
+        await ai_mgmt.set_api_key(raw)
+    except ValueError as exc:
+        await message.answer(f"⚠️ {exc}\nПопробуй ещё раз или {CANCEL_TEXT}.")
+        return
+    await state.clear()
+    # Ключ в журнал НЕ пишем — только факт изменения.
+    await actions.log_action(message.from_user.id, "set_routerai_key", None, "key updated via admin panel")
+    # Удаляем сообщение админа с ключом, чтобы секрет не оставался в истории чата.
+    try:
+        await message.delete()
+    except Exception:
+        pass
+    await message.answer(
+        "✅ API-ключ RouterAI сохранён и применён <b>без перезапуска</b>.\n"
+        "⚠️ Если моё удаление не сработало — удали своё сообщение с ключом вручную.",
+        reply_markup=_menu(),
+        parse_mode="HTML",
+    )
+
+
+@router.callback_query(F.data == "adm:aimodel")
+async def admin_ai_model_menu(
+    callback: CallbackQuery,
+    settings: FromDishka[Settings],
+    ai_mgmt: FromDishka[AIManagementService],
+) -> None:
+    if not await _guard_callback(callback, settings):
+        return
+    current = await ai_mgmt.effective_model()
+    rows = []
+    for i, (model_id, label) in enumerate(POPULAR_MODELS):
+        mark = "✅ " if model_id == current else ""
+        rows.append([InlineKeyboardButton(text=f"{mark}{label}", callback_data=f"adm:aisetmodel:{i}")])
+    rows.append([InlineKeyboardButton(text="⬅️ Управление ИИ", callback_data="admin:aimgr")])
+    await callback.message.edit_text(
+        f"🧠 <b>Выбор модели RouterAI</b>\n\nТекущая: <b>{escape(current)}</b>\n\nВыбери модель:",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("adm:aisetmodel:"))
+async def admin_ai_model_apply(
+    callback: CallbackQuery,
+    settings: FromDishka[Settings],
+    ai_mgmt: FromDishka[AIManagementService],
+    actions: FromDishka[AdminActionsService],
+) -> None:
+    if not await _guard_callback(callback, settings):
+        return
+    idx = int(callback.data.split(":")[2])
+    if not 0 <= idx < len(POPULAR_MODELS):
+        await callback.answer("Неизвестная модель", show_alert=True)
+        return
+    model_id = POPULAR_MODELS[idx][0]
+    await ai_mgmt.set_model(model_id)
+    await actions.log_action(callback.from_user.id, "set_routerai_model", None, f"model={model_id}")
+    await callback.answer(f"✅ Модель: {model_id}")
+    text, kb = await _render_ai_management(ai_mgmt)
+    try:
+        await callback.message.edit_text(text, reply_markup=kb, parse_mode="HTML")
+    except TelegramBadRequest:
+        pass
+
+
+@router.callback_query(F.data == "adm:aistats")
+async def admin_ai_stats(
+    callback: CallbackQuery,
+    settings: FromDishka[Settings],
+    service: FromDishka[AdminService],
+) -> None:
+    if not await _guard_callback(callback, settings):
+        return
+    s = await service.snapshot()
+    router = s["ai_router"].get("providers", {})
+    rai = router.get("routerai", {})
+    text = (
+        "📊 <b>Статистика ИИ за сегодня</b>\n\n"
+        f"Запросов всего: <b>{s['ai_requests_today']}</b>\n"
+        f"Input tokens: <b>{s['ai_input_tokens_today']}</b>\n"
+        f"Output tokens: <b>{s['ai_output_tokens_today']}</b>\n\n"
+        "<b>RouterAI с момента старта бота:</b>\n"
+        f"Запросов: <b>{rai.get('requests', 0)}</b> · ошибок: {rai.get('failures', 0)}\n"
+        f"Средняя задержка: {rai.get('avg_latency_ms', 0)} мс\n"
+        f"Статус: {'🟢 online' if rai.get('online') else '🔴 offline/не проверялся'}"
+    )
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="⬅️ Управление ИИ", callback_data="admin:aimgr")],
+    ])
+    await callback.message.edit_text(text, reply_markup=kb, parse_mode="HTML")
+    await callback.answer()
+
+
+@router.callback_query(F.data == "adm:aireset")
+async def admin_ai_reset(
+    callback: CallbackQuery,
+    settings: FromDishka[Settings],
+    ai_mgmt: FromDishka[AIManagementService],
+    actions: FromDishka[AdminActionsService],
+) -> None:
+    if not await _guard_callback(callback, settings):
+        return
+    await ai_mgmt.reset_to_env()
+    await actions.log_action(callback.from_user.id, "reset_routerai_settings", None, "reverted to .env")
+    await callback.answer("♻️ Настройки ИИ сброшены к .env")
+    text, kb = await _render_ai_management(ai_mgmt)
+    try:
+        await callback.message.edit_text(text, reply_markup=kb, parse_mode="HTML")
+    except TelegramBadRequest:
+        pass
+
+
 # ═══════════════════════════════════════════════
 # Управление ценой Premium (FSM, runtime без рестарта)
 # ═══════════════════════════════════════════════

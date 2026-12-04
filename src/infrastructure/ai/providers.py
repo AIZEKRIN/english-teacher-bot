@@ -123,6 +123,29 @@ class OpenAICompatibleProvider:
         self._base_url = base_url
         self._proxy = proxy
 
+    async def update_credentials(
+        self,
+        *,
+        api_key: str | None = None,
+        model: str | None = None,
+        smart_model: str | None = None,
+    ) -> None:
+        """Runtime-обновление ключа/модели (из админки) без перезапуска бота.
+
+        При смене ключа пересоздаём HTTP-клиент; смена модели — мгновенная.
+        """
+        changed_client = False
+        if api_key is not None and api_key != self._api_key:
+            self._api_key = api_key or None
+            changed_client = True
+        if model:
+            self.model = model
+        if smart_model:
+            self.smart_model = smart_model
+        if changed_client:
+            await self.close()
+            self._client = None
+
     def _select_model(self, max_tokens: int) -> str:
         if self.smart_model and max_tokens >= self.smart_threshold_tokens:
             return self.smart_model
