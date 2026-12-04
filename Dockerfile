@@ -7,7 +7,11 @@ FROM python:3.12-slim AS base
 # ffmpeg — для конвертации аудио (TTS)
 # git — на случай, если понадобится pip install из VCS
 # curl — healthcheck
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# HTTPS-зеркала + ретраи: HTTP deb.debian.org часто отдаёт 400 через
+# прозрачные прокси провайдеров РФ; Acquire::Retries сглаживает сетевые сбои.
+RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
+    && echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-retries \
+    && apt-get update && apt-get install -y --no-install-recommends \
         ffmpeg \
         git \
         curl \
@@ -23,7 +27,7 @@ RUN pip install --no-cache-dir --upgrade pip && \
 
 # ─── Код приложения ───
 COPY src/ ./src/
-COPY doctor.py ./
+COPY doctor.py seed_tests.py seed_lessons.py ./
 COPY pyproject.toml alembic.ini ./
 COPY alembic/ ./alembic/
 COPY docker-entrypoint.sh ./
@@ -32,7 +36,8 @@ COPY docker-entrypoint.sh ./
 RUN mkdir -p /app/data /app/logs
 
 # ─── Непривилегированный пользователь ───
-RUN useradd -m -u 1000 botuser && chown -R botuser:botuser /app
+RUN useradd -m -u 1000 botuser && chown -R botuser:botuser /app \
+    && chmod +x /app/docker-entrypoint.sh
 USER botuser
 
 # ─── Точка входа ───

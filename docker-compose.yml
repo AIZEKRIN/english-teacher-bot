@@ -9,6 +9,9 @@ services:
       DATABASE_URL: sqlite+aiosqlite:///./data/english_bot.db
       HEALTH_HOST: 0.0.0.0
       HEALTH_PORT: 8080
+      # На VPS локальный мост не нужен — принудительно отключаем прокси,
+      # даже если он остался в .env с домашней машины.
+      TELEGRAM_PROXY: ""
     volumes: ["./data:/app/data", "./logs:/app/logs", "./backups:/app/backups"]
     ports: ["8080:8080"]
     healthcheck:
