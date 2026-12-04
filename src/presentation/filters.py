@@ -1,4 +1,5 @@
 """Фильтры доступа для presentation-слоя."""
+
 from __future__ import annotations
 
 from typing import Any

@@ -1,0 +1,42 @@
+{
+    // Автосохранение через задержку
+    "files.autoSave": "afterDelay",
+    "files.autoSaveDelay": 1000,
+
+    // Форматирование при сохранении
+    "editor.formatOnSave": true,
+
+    // Python: интерпретатор из локального venv
+    "python.defaultInterpreterPath": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
+
+    // Ruff — форматтер и линтер по умолчанию для Python
+    "[python]": {
+        "editor.defaultFormatter": "charliermarsh.ruff",
+        "editor.formatOnSave": true,
+        "editor.codeActionsOnSave": {
+            "source.organizeImports.ruff": "explicit",
+            "source.fixAll.ruff": "explicit"
+        }
+    },
+
+    // Ruff: использовать ruff из venv проекта (0.17.x), конфиг из pyproject.toml
+    "ruff.nativeServer": "on",
+    "ruff.importStrategy": "fromEnvironment",
+    "ruff.configurationPreference": "filesystemFirst",
+
+    // Тесты проекта — pytest
+    "python.testing.pytestEnabled": true,
+    "python.testing.unittestEnabled": false,
+    "python.testing.pytestArgs": ["tests"],
+
+    // Не засоряем поиск/дерево служебными папками
+    "files.exclude": {
+        "**/__pycache__": true,
+        "**/.pytest_cache": true,
+        "**/*.egg-info": true
+    },
+    "files.watcherExclude": {
+        "**/.venv/**": true,
+        "**/data/audio/**": true
+    }
+}

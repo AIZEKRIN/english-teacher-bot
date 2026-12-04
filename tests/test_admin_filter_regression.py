@@ -5,6 +5,7 @@ root-фильтры роутера ДО инъекции dishka → TypeError о
 апдейтов (включая /start у обычных пользователей). Тест гоняет реальный
 Dispatcher.propagate_event с DI, как в проде.
 """
+
 import datetime
 
 import pytest
