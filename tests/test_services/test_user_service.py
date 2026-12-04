@@ -1,5 +1,5 @@
 """Тесты UserService: регистрация, стрик, XP, ранги, достижения."""
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -53,9 +53,10 @@ async def test_touch_same_day_does_not_grow(user_service, uow, session):
 async def test_touch_next_day_increments(user_service, uow, session):
     await user_service.register(100, "u", "U")
     await user_service.touch(100)  # streak=1
-    # Сдвигаем last_activity на вчера
+    # Сдвигаем last_activity на вчера (UTC — как хранит репозиторий;
+    # naive local time давал сдвиг даты на границе суток 00:00–03:00 МСК)
     user = await uow.users.get_by_telegram_id(100)
-    user.last_activity = datetime.now() - timedelta(days=1)
+    user.last_activity = datetime.now(UTC) - timedelta(days=1)
     await session.commit()
 
     result = await user_service.touch(100)
@@ -66,9 +67,9 @@ async def test_touch_next_day_increments(user_service, uow, session):
 async def test_touch_after_gap_resets_streak(user_service, uow, session):
     await user_service.register(100, "u", "U")
     await user_service.touch(100)  # streak=1
-    # Сдвигаем last_activity на 5 дней назад
+    # Сдвигаем last_activity на 5 дней назад (UTC — как хранит репозиторий)
     user = await uow.users.get_by_telegram_id(100)
-    user.last_activity = datetime.now() - timedelta(days=5)
+    user.last_activity = datetime.now(UTC) - timedelta(days=5)
     await session.commit()
 
     result = await user_service.touch(100)

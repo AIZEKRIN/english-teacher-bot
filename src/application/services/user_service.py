@@ -85,8 +85,10 @@ class UserService:
                     now_date = datetime.now(UTC).date()
                     last_date = last.astimezone(UTC).date()
                 else:
-                    # Legacy/test timestamp: считаем его локальным naive-временем.
-                    now_date = datetime.now().date()
+                    # SQLite отдаёт сохранённые UTC-значения как naive datetime.
+                    # Считаем naive-timestamp в UTC — иначе на границе суток
+                    # (00:00–03:00 МСК) первый touch после register давал streak=2.
+                    now_date = datetime.now(UTC).date()
                     last_date = last.date()
 
                 diff_days = (now_date - last_date).days

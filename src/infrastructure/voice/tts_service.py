@@ -62,6 +62,7 @@ class EdgeTTSEngine(TTSEngine):
         os.close(mp3_fd)
         ogg_fd, ogg_path = tempfile.mkstemp(suffix=".ogg")
         os.close(ogg_fd)
+        success = False
         try:
             comm = edge_tts.Communicate(text, voice)
             await asyncio.wait_for(comm.save(mp3_path), timeout=self._timeout)
@@ -70,6 +71,7 @@ class EdgeTTSEngine(TTSEngine):
             ok = await to_ogg_opus(mp3_path, ogg_path)
             if ok and os.path.exists(ogg_path) and os.path.getsize(ogg_path) > 1000:
                 logger.info("TTS edge: ok (%d байт)", os.path.getsize(ogg_path))
+                success = True
                 return ogg_path
             return None
         except Exception as exc:
@@ -81,7 +83,12 @@ class EdgeTTSEngine(TTSEngine):
                 os.unlink(mp3_path)
             except OSError:
                 pass
-            # ogg_path не удаляем при успехе — его вернём наверх
+            # При неудаче удаляем и ogg — иначе пустой/битый файл течёт на диск.
+            if not success:
+                try:
+                    os.unlink(ogg_path)
+                except OSError:
+                    pass
 
 
 # ═══════════════════════════════════════════════
@@ -111,6 +118,7 @@ class Pyttsx3Engine(TTSEngine):
         os.close(wav_fd)
         ogg_fd, ogg_path = tempfile.mkstemp(suffix=".ogg")
         os.close(ogg_fd)
+        success = False
 
         try:
             def _run() -> bool:
@@ -156,6 +164,7 @@ class Pyttsx3Engine(TTSEngine):
             ok = await to_ogg_opus(wav_path, ogg_path)
             if ok and os.path.exists(ogg_path) and os.path.getsize(ogg_path) > 1000:
                 logger.info("TTS pyttsx3: ok (%d байт)", os.path.getsize(ogg_path))
+                success = True
                 return ogg_path
             return None
         except Exception as exc:
@@ -166,6 +175,12 @@ class Pyttsx3Engine(TTSEngine):
                 os.unlink(wav_path)
             except OSError:
                 pass
+            # При неудаче удаляем и ogg — иначе пустой/битый файл течёт на диск.
+            if not success:
+                try:
+                    os.unlink(ogg_path)
+                except OSError:
+                    pass
 
 
 # ═══════════════════════════════════════════════
@@ -215,7 +230,13 @@ class TTSService:
                     if len(self._cache)>=self._cache_limit: self._cache.pop(next(iter(self._cache)))
                     self._cache[cache_key]=payload
                 fd,path=tempfile.mkstemp(suffix=".ogg"); os.close(fd)
-                with open(path,"wb") as f: f.write(payload)
+                try:
+                    with open(path,"wb") as f: f.write(payload)
+                except OSError:
+                    # Не оставляем пустой файл на диске при ошибке записи.
+                    try: os.unlink(path)
+                    except OSError: pass
+                    raise
                 return path
         return None
 

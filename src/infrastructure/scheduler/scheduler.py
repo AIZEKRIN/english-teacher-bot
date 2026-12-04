@@ -5,14 +5,27 @@ import logging
 from datetime import datetime
 
 from aiogram import Bot
+from aiogram.exceptions import TelegramRetryAfter
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.application.unit_of_work import UnitOfWork
 from src.domain.ranks import get_rank_emoji
 
 logger = logging.getLogger(__name__)
+
+
+async def _send_throttled(bot: Bot, uid: int, text: str, **kwargs) -> None:
+    """Отправка с мягкой паузой и однократным ретраем по flood-лимитам Telegram."""
+    try:
+        await bot.send_message(uid, text, **kwargs)
+    except TelegramRetryAfter as e:
+        logger.warning("SCHED: flood-лимит для %d, ждём %dс", uid, e.retry_after)
+        await asyncio.sleep(e.retry_after + 1)
+        await bot.send_message(uid, text, **kwargs)
+    finally:
+        # Мягкий троттлинг рассылки (~20 сообщений/сек), чтобы не упираться во flood.
+        await asyncio.sleep(0.05)
 
 # «Слово дня»: слово выбирается по номеру дня в году — каждый день новое.
 # Расширяй список, чтобы цикл повторялся реже!
@@ -148,11 +161,11 @@ async def send_daily_word(bot: Bot, session_factory) -> None:
     sent, failed = 0, 0
     for uid in user_ids:
         try:
-            await bot.send_message(uid, text, parse_mode="HTML")
+            await _send_throttled(bot, uid, text, parse_mode="HTML")
             sent += 1
         except Exception as e:
             failed += 1
-            logger.debug("SCHED: слово дня не доставлено %d: %s", uid, e)
+            logger.warning("SCHED: слово дня не доставлено %d: %s", uid, e)
     logger.info("SCHED: слово дня отправлено %d пользователям (ошибок: %d)", sent, failed)
 
 
@@ -174,9 +187,9 @@ async def send_weekly_reports(bot: Bot, session_factory) -> None:
         for user in users:
             uid = user.user_id
             stats[uid] = {
-                "lessons": await _count(lambda: uow.lessons.count_completed(uid)),
-                "words": await _count(lambda: uow.vocabulary.count_words(uid)),
-                "duel_wins": await _count(lambda: uow.duels.count_wins(uid)),
+                "lessons": await _count(lambda uid=uid: uow.lessons.count_completed(uid)),
+                "words": await _count(lambda uid=uid: uow.vocabulary.count_words(uid)),
+                "duel_wins": await _count(lambda uid=uid: uow.duels.count_wins(uid)),
             }
 
     sent, failed = 0, 0
@@ -195,11 +208,11 @@ async def send_weekly_reports(bot: Bot, session_factory) -> None:
             "Отличная неделя! Так держать 💪"
         )
         try:
-            await bot.send_message(uid, text, parse_mode="HTML")
+            await _send_throttled(bot, uid, text, parse_mode="HTML")
             sent += 1
         except Exception as e:
             failed += 1
-            logger.debug("SCHED: отчёт не доставлен %d: %s", uid, e)
+            logger.warning("SCHED: отчёт не доставлен %d: %s", uid, e)
     logger.info("SCHED: отчёт отправлен %d пользователям (ошибок: %d)", sent, failed)
 
 
@@ -231,13 +244,11 @@ async def send_review_reminders(bot: Bot, session_factory) -> None:
             "которые пора повторить. Не теряй прогресс!"
         )
         try:
-            await bot.send_message(uid, text, reply_markup=kb, parse_mode="HTML")
+            await _send_throttled(bot, uid, text, reply_markup=kb, parse_mode="HTML")
             sent += 1
         except Exception as e:
             failed += 1
             logger.warning("SCHED: напоминание о повторении не доставлено %d: %s", uid, e)
-        # Мягкий троттлинг рассылки, чтобы не упираться во flood-лимит Telegram.
-        await asyncio.sleep(0.05)
     logger.info("SCHED: напоминания о повторении отправлены %d пользователям (ошибок: %d)", sent, failed)
 
 
