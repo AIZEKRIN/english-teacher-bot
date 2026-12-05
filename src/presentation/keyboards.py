@@ -19,6 +19,7 @@ def main_menu() -> ReplyKeyboardMarkup:
             [KeyboardButton(text="🏆 Турниры"), KeyboardButton(text="🧭 Мой уровень")],
             [KeyboardButton(text="🧠 Knowledge Map"), KeyboardButton(text="📊 Прогресс")],
             [KeyboardButton(text="🏆 Топ"), KeyboardButton(text="⭐ Купить Premium")],
+            [KeyboardButton(text="🎙 Произношение")],
         ],
         resize_keyboard=True,
     )
