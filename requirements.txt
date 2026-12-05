@@ -1,36 +1,38 @@
-# ─── Bot core ───
+﻿# в”Ђв”Ђв”Ђ Bot core в”Ђв”Ђв”Ђ
 aiogram>=3.15.0
 dishka>=1.4.0
 python-dotenv>=1.0.0
 
-# ─── Database ───
+# в”Ђв”Ђв”Ђ Database в”Ђв”Ђв”Ђ
 sqlalchemy[asyncio]>=2.0.30
 aiosqlite>=0.20.0
 
-# ─── Config ───
+# в”Ђв”Ђв”Ђ Config в”Ђв”Ђв”Ђ
 pydantic>=2.8.0
 pydantic-settings>=2.4.0
 
-# ─── AI ───
+# в”Ђв”Ђв”Ђ AI в”Ђв”Ђв”Ђ
 aiohttp>=3.10.0
 openai>=1.50.0
 
-# ─── Voice: TTS ───
+# в”Ђв”Ђв”Ђ Voice: TTS в”Ђв”Ђв”Ђ
 edge-tts>=7.0.0
 
-# ─── Voice: STT ───
+# в”Ђв”Ђв”Ђ Voice: STT в”Ђв”Ђв”Ђ
 faster-whisper>=1.0.3
+# av 16+ removed metadata_errors used by faster-whisper — pin compatible range
+av>=14.0.0,<16.0.0
 
-# ─── Scheduler ───
+# в”Ђв”Ђв”Ђ Scheduler в”Ђв”Ђв”Ђ
 apscheduler>=3.10.4
 
-# ─── SOCKS proxy (для Tor/V2Ray) ───
+# в”Ђв”Ђв”Ђ SOCKS proxy (РґР»СЏ Tor/V2Ray) в”Ђв”Ђв”Ђ
 aiohttp-socks>=0.9.0
 # OpenAI SDK proxy support (SOCKS5/Tor)
 httpx[socks]>=0.27.0
 
 asyncpg>=0.29.0
 
-# ─── Development / tests ───
+# в”Ђв”Ђв”Ђ Development / tests в”Ђв”Ђв”Ђ
 pytest>=9.0.0
 pytest-asyncio>=1.4.0
