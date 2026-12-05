@@ -33,6 +33,7 @@ class AdminFSM(StatesGroup):
     premium_days = State()
     broadcast_text = State()
     price_edit = State()
+    league_edit = State()
     ai_key_edit = State()
 
 
@@ -72,6 +73,7 @@ def _menu() -> InlineKeyboardMarkup:
             ],
             [InlineKeyboardButton(text="🤖 Управление ИИ", callback_data="admin:aimgr")],
             [InlineKeyboardButton(text="💸 Расходы на ИИ", callback_data="admin:costs")],
+            [InlineKeyboardButton(text="👑 Настройки Лиги", callback_data="admin:league")],
             [InlineKeyboardButton(text="🔄 Обновить", callback_data="admin:refresh")],
         ]
     )
@@ -262,6 +264,13 @@ async def admin_callback(
         return
     elif action == "aimgr":
         text, kb = await _render_ai_management(ai_mgmt)
+        await callback.message.edit_text(text, reply_markup=kb, parse_mode="HTML")
+        await callback.answer()
+        return
+    elif action == "league":
+        from src.application.services.champions_league_service import ChampionsLeagueService
+
+        text, kb = await _render_league_settings(ChampionsLeagueService(uow))
         await callback.message.edit_text(text, reply_markup=kb, parse_mode="HTML")
         await callback.answer()
         return
@@ -731,6 +740,111 @@ async def admin_ai_reset(
 # ═══════════════════════════════════════════════
 # Расходы на ИИ (₽): сегодня / неделя / месяц / всё время
 # ═══════════════════════════════════════════════
+
+# ═══════════════════════════════════════════════
+# Настройки Лиги Чемпионов (runtime из админки)
+# ═══════════════════════════════════════════════
+
+_LEAGUE_FIELDS = {
+    "name": ("league_name", "✏️ Название турнира", False),
+    "desc": ("league_description", "📝 Описание турнира", False),
+    "xp": ("league_reward_xp", "🎁 Приз победителю (XP)", True),
+    "days": ("league_winner_premium_days", "💎 Дни Premium победителю", True),
+    "disc": ("league_discount_percent", "🏷 Скидка топ-3 (%)", True),
+    "size": ("league_size", "📊 Размер лиги", True),
+}
+
+
+async def _render_league_settings(league) -> tuple[str, InlineKeyboardMarkup]:
+    cfg = await league.get_settings()
+    text = (
+        "👑 <b>Настройки Лиги Чемпионов</b>\n\n"
+        f"✏️ Название: <b>{escape(str(cfg['league_name']))}</b>\n"
+        f"📝 Описание: {escape(str(cfg['league_description']))}\n"
+        f"🎁 Приз победителю: <b>{cfg['league_reward_xp']} XP</b>\n"
+        f"💎 Premium победителю: <b>{cfg['league_winner_premium_days']} дней</b>\n"
+        f"🏷 Скидка топ-3: <b>{cfg['league_discount_percent']}%</b>\n"
+        f"📊 Размер лиги: <b>{cfg['league_size']}</b>\n\n"
+        "<i>Изменения применяются сразу, без перезапуска.\n"
+        "Название/приз обновляют и текущий турнир.</i>"
+    )
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="✏️ Название", callback_data="adm:lg:name"),
+            InlineKeyboardButton(text="📝 Описание", callback_data="adm:lg:desc"),
+        ],
+        [
+            InlineKeyboardButton(text="🎁 Приз XP", callback_data="adm:lg:xp"),
+            InlineKeyboardButton(text="💎 Дни Premium", callback_data="adm:lg:days"),
+        ],
+        [
+            InlineKeyboardButton(text="🏷 Скидка %", callback_data="adm:lg:disc"),
+            InlineKeyboardButton(text="📊 Размер", callback_data="adm:lg:size"),
+        ],
+        [InlineKeyboardButton(text="⬅️ Админка", callback_data="admin:home")],
+    ])
+    return text, kb
+
+
+@router.callback_query(F.data.startswith("adm:lg:"))
+async def admin_league_edit_start(
+    callback: CallbackQuery,
+    state: FSMContext,
+    settings: FromDishka[Settings],
+) -> None:
+    if not await _guard_callback(callback, settings):
+        return
+    field = callback.data.split(":")[2]
+    if field not in _LEAGUE_FIELDS:
+        await callback.answer("Неизвестный параметр", show_alert=True)
+        return
+    _, label, is_num = _LEAGUE_FIELDS[field]
+    await state.set_state(AdminFSM.league_edit)
+    await state.update_data(league_field=field)
+    hint = "Отправь число" if is_num else "Отправь текст"
+    await callback.message.answer(
+        f"{label}\n\n{hint} сообщением.\nДля выхода: {CANCEL_TEXT}",
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.message(AdminFSM.league_edit, F.text == CANCEL_TEXT)
+async def admin_league_cancel(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await message.answer("❌ Ввод отменён.", reply_markup=_menu(), parse_mode="HTML")
+
+
+@router.message(AdminFSM.league_edit, F.text)
+async def admin_league_apply(
+    message: Message,
+    state: FSMContext,
+    uow: FromDishka[UnitOfWork],
+    actions: FromDishka[AdminActionsService],
+) -> None:
+    from src.application.services.champions_league_service import ChampionsLeagueService
+
+    data = await state.get_data()
+    field = data.get("league_field")
+    if field not in _LEAGUE_FIELDS:
+        await state.clear()
+        return
+    key, label, is_num = _LEAGUE_FIELDS[field]
+    raw = (message.text or "").strip()
+    if is_num and not raw.isdigit():
+        await message.answer(f"⚠️ Нужно целое число. Попробуй ещё раз или {CANCEL_TEXT}.")
+        return
+    league = ChampionsLeagueService(uow)
+    try:
+        await league.set_setting(key, int(raw) if is_num else raw)
+    except ValueError as exc:
+        await message.answer(f"⚠️ {exc}\nПопробуй ещё раз или {CANCEL_TEXT}.")
+        return
+    await state.clear()
+    await actions.log_action(message.from_user.id, "league_setting", None, f"{key}={raw}")
+    text, kb = await _render_league_settings(league)
+    await message.answer(f"✅ {label}: обновлено!\n\n{text}", reply_markup=kb, parse_mode="HTML")
+
 
 def _fmt_rub(v: float) -> str:
     return f"{v:.2f}" if v >= 0.01 else f"{v:.4f}"

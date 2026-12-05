@@ -34,11 +34,13 @@ async def premium_offer(
     days = settings.premium_days
     active = await premium_service.is_active(message.from_user.id)
     note = "\n\n💎 У тебя уже есть Premium — покупка <b>продлит</b> срок." if active else ""
-    # Скидка чемпионам (топ-3 недели): 30% на 7 дней после турнира.
+    # Скидка чемпионам (топ-3 недели): % из настроек Лиги, действует 7 дней.
     discount_note = ""
-    if await league.has_discount(message.from_user.id):
-        discounted = max(1, int(price * 0.7))
-        discount_note = f"\n👑 <b>Скидка чемпиона −30%:</b> {discounted} ⭐ вместо {price}!"
+    league_settings = await league.get_settings()
+    discount_percent = league_settings["league_discount_percent"]
+    if discount_percent > 0 and await league.has_discount(message.from_user.id):
+        discounted = max(1, int(price * (100 - discount_percent) / 100))
+        discount_note = f"\n👑 <b>Скидка чемпиона −{discount_percent}%:</b> {discounted} ⭐ вместо {price}!"
         price = discounted
 
     await message.answer(

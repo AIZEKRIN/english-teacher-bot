@@ -26,14 +26,19 @@ class TournamentService:
 
     async def get_view(self, user_id: int) -> TournamentView:
         """Возвращает представление активного турнира, создавая его при необходимости."""
+        from src.application.services.champions_league_service import (
+            ChampionsLeagueService, KEY_NAME, KEY_DESC, KEY_REWARD_XP,
+        )
+
+        league_settings = await ChampionsLeagueService(self._uow).get_settings()
         async with self._uow:
             tournament = await self._uow.tournaments.get_active()
             if tournament is None:
                 tournament = await self._uow.tournaments.create(
-                    name=DEFAULT_TOURNAMENT_NAME,
-                    description=DEFAULT_TOURNAMENT_DESC,
+                    name=league_settings[KEY_NAME],
+                    description=league_settings[KEY_DESC],
                     days=7,
-                    reward_xp=DEFAULT_TOURNAMENT_REWARD,
+                    reward_xp=league_settings[KEY_REWARD_XP],
                 )
 
             # Автоподключение пользователя к турниру

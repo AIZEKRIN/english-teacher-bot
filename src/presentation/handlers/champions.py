@@ -19,12 +19,13 @@ async def show_league(message: Message, league: FromDishka[ChampionsLeagueServic
     if not data["name"]:
         await message.answer("👑 Лига формируется — зайди в «🏆 Турниры», чтобы участвовать!")
         return
+    cfg = await league.get_settings()
     lines = [
         "👑 <b>Лига Чемпионов</b>",
         f"<i>{escape(data['name'])} · осталось {data['days_left']} дн.</i>",
         "",
-        "🎁 Победителю: <b>+200 XP + 7 дней Premium</b>",
-        "🏷 Топ-3: скидка 30% на Premium",
+        f"🎁 Победителю: <b>+{cfg['league_reward_xp']} XP + {cfg['league_winner_premium_days']} дней Premium</b>",
+        f"🏷 Топ-3: скидка {cfg['league_discount_percent']}% на Premium",
         "",
     ]
     medals = {1: "🥇", 2: "🥈", 3: "🥉"}
