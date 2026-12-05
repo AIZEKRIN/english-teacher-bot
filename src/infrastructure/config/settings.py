@@ -1,4 +1,4 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
+﻿from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field, field_validator
 
 
@@ -28,14 +28,14 @@ class Settings(BaseSettings):
     openai_model: str = Field(default="gpt-4o-mini", alias="OPENAI_MODEL")
     openai_base_url: str | None = Field(default=None, alias="OPENAI_BASE_URL")
     openai_enabled: bool = Field(default=True, alias="OPENAI_ENABLED")
-    # RouterAI: облачный OpenAI-совместимый агрегатор (приоритетный провайдер).
-    # Хостинг в РФ — прокси не нужен и намеренно не наследуется от Telegram/Tor.
+    # RouterAI: РѕР±Р»Р°С‡РЅС‹Р№ OpenAI-СЃРѕРІРјРµСЃС‚РёРјС‹Р№ Р°РіСЂРµРіР°С‚РѕСЂ (РїСЂРёРѕСЂРёС‚РµС‚РЅС‹Р№ РїСЂРѕРІР°Р№РґРµСЂ).
+    # РҐРѕСЃС‚РёРЅРі РІ Р Р¤ вЂ” РїСЂРѕРєСЃРё РЅРµ РЅСѓР¶РµРЅ Рё РЅР°РјРµСЂРµРЅРЅРѕ РЅРµ РЅР°СЃР»РµРґСѓРµС‚СЃСЏ РѕС‚ Telegram/Tor.
     routerai_enabled: bool = Field(default=True, alias="ROUTERAI_ENABLED")
     routerai_api_key: str | None = Field(default=None, alias="ROUTERAI_API_KEY")
     routerai_base_url: str = Field(default="https://routerai.ru/api/v1", alias="ROUTERAI_BASE_URL")
     routerai_model: str = Field(default="openai/gpt-4o-mini", alias="ROUTERAI_MODEL")
     routerai_smart_model: str = Field(default="anthropic/claude-haiku-4.5", alias="ROUTERAI_SMART_MODEL")
-    routerai_tts_model: str = Field(default="openai/tts-1", alias="ROUTERAI_TTS_MODEL")
+    routerai_tts_model: str = Field(default="hexgrad/kokoro-82m", alias="ROUTERAI_TTS_MODEL")
     gemini_api_key: str | None = Field(default=None, alias="GEMINI_API_KEY")
     gemini_model: str = Field(default="gemini-3.8-flash", alias="GEMINI_MODEL")
     gemini_base_url: str = Field(default="https://generativelanguage.googleapis.com/v1beta/openai/", alias="GEMINI_BASE_URL")
@@ -54,7 +54,7 @@ class Settings(BaseSettings):
     @field_validator("telegram_proxy", mode="before")
     @classmethod
     def empty_proxy_to_none(cls, v):
-        """Пустая строка в .env означает 'без прокси'."""
+        """РџСѓСЃС‚Р°СЏ СЃС‚СЂРѕРєР° РІ .env РѕР·РЅР°С‡Р°РµС‚ 'Р±РµР· РїСЂРѕРєСЃРё'."""
         if isinstance(v, str) and not v.strip():
             return None
         return v.strip() if isinstance(v, str) else v
@@ -81,8 +81,8 @@ class Settings(BaseSettings):
     ai_premium_daily_requests: int = Field(default=500, alias="AI_PREMIUM_DAILY_REQUESTS")
     ai_enabled: bool = Field(default=True, alias="AI_ENABLED")
 
-    # Premium (Telegram Stars). Цена по умолчанию; актуальная — в app_settings,
-    # меняется из админки без перезапуска.
+    # Premium (Telegram Stars). Р¦РµРЅР° РїРѕ СѓРјРѕР»С‡Р°РЅРёСЋ; Р°РєС‚СѓР°Р»СЊРЅР°СЏ вЂ” РІ app_settings,
+    # РјРµРЅСЏРµС‚СЃСЏ РёР· Р°РґРјРёРЅРєРё Р±РµР· РїРµСЂРµР·Р°РїСѓСЃРєР°.
     premium_price_stars: int = Field(default=500, alias="PREMIUM_PRICE_STARS")
     premium_days: int = Field(default=30, alias="PREMIUM_DAYS")
 
@@ -114,7 +114,7 @@ class Settings(BaseSettings):
 
     @property
     def effective_openai_proxy(self) -> str | None:
-        """Использовать отдельный proxy для OpenAI; если не задан — proxy Telegram."""
+        """РСЃРїРѕР»СЊР·РѕРІР°С‚СЊ РѕС‚РґРµР»СЊРЅС‹Р№ proxy РґР»СЏ OpenAI; РµСЃР»Рё РЅРµ Р·Р°РґР°РЅ вЂ” proxy Telegram."""
         return self.openai_proxy or self.telegram_proxy
 
     @property

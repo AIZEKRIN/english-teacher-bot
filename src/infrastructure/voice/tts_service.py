@@ -104,7 +104,7 @@ class RouterAITTSEngine(TTSEngine):
 
     name = "routerai"
 
-    def __init__(self, ai_client, model: str = "openai/tts-1", timeout: float = 30.0):
+    def __init__(self, ai_client, model: str = "hexgrad/kokoro-82m", timeout: float = 30.0):
         self._ai = ai_client
         self._model = model
         self._timeout = timeout
@@ -112,6 +112,16 @@ class RouterAITTSEngine(TTSEngine):
     async def is_available(self) -> bool:
         provider = getattr(self._ai, "_routerai", None)
         return bool(provider and provider.configured)
+
+    def _map_voice(self, voice: str) -> str:
+        """Маппинг голосов под конкретную TTS-модель RouterAI."""
+        if "kokoro" in self._model:
+            # Kokoro: af_/am_ (US), bf_/bm_ (UK) и т.д. Английский женский по умолчанию.
+            if voice.startswith(("af_", "am_", "bf_", "bm_", "ef_", "em_", "ff_", "hf_", "hm_", "if_", "im_", "jf_", "jm_", "pf_", "pm_", "zf_", "zm_")):
+                return voice
+            return "af_nova"
+        # OpenAI-совместимые модели (tts-1 и т.п.)
+        return voice if voice in {"alloy", "echo", "fable", "onyx", "nova", "shimmer"} else "nova"
 
     async def synthesize(self, text: str, voice: str) -> str | None:
         provider = self._ai._routerai
@@ -124,8 +134,7 @@ class RouterAITTSEngine(TTSEngine):
         os.close(ogg_fd)
         success = False
         try:
-            # Голоса edge (en-US-...) не подходят OpenAI TTS — маппим на alloy.
-            api_voice = voice if voice in {"alloy", "echo", "fable", "onyx", "nova", "shimmer"} else "nova"
+            api_voice = self._map_voice(voice)
             response = await asyncio.wait_for(
                 client.audio.speech.create(
                     model=self._model,

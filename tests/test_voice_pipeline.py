@@ -56,8 +56,9 @@ async def test_routerai_tts_maps_edge_voice_to_api_voice():
     client._routerai._client = FakeClient()
     result = await engine.synthesize("Hello", "en-US-AvaMultilingualNeural")
     assert result is None
-    assert captured["voice"] == "nova"
-    assert captured["model"] == "openai/tts-1"
+    # Kokoro (дефолтная модель): edge-голос маппится в af_nova.
+    assert captured["voice"] == "af_nova"
+    assert captured["model"] == "hexgrad/kokoro-82m"
     await client.close()
 
 
