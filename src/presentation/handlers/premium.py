@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import logging
 import uuid
-from html import escape as html_escape
 
 from aiogram import F, Router
 from aiogram.types import LabeledPrice, Message, PreCheckoutQuery

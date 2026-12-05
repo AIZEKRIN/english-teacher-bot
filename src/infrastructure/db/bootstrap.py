@@ -1,6 +1,6 @@
 """Безопасное заполнение минимального набора контента для первого запуска."""
 from sqlalchemy import select, func
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from src.infrastructure.db.models import LessonORM, TestORM
 from seed_tests import DEMO_TESTS

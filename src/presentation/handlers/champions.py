@@ -8,7 +8,6 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 from dishka.integrations.aiogram import FromDishka
 
 from src.application.services.champions_league_service import ChampionsLeagueService
-from src.application.services.user_service import UserService
 
 router = Router(name="champions")
 
@@ -50,6 +49,5 @@ async def show_league(message: Message, league: FromDishka[ChampionsLeagueServic
 @router.callback_query(F.data == "league:tournament")
 async def league_to_tournament(callback, tournament_service) -> None:
     await callback.answer()
-    from src.presentation.handlers.tournaments import show_tournament
     # Прямой вызов хендлера невозможен без DI; просто подсказка.
     await callback.message.answer("Нажми «🏆 Турниры» в меню — там таблица и твоё место!")

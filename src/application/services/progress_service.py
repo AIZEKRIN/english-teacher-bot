@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from src.application.unit_of_work import UnitOfWork
 
 class ProgressService:

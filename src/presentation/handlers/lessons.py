@@ -295,7 +295,6 @@ async def process_answer(
         # Квест дня «пройди тест урока».
         try:
             from src.application.services.engagement_service import EngagementService
-            from src.application.unit_of_work import UnitOfWork
             # uow берём из dishka-контейнера хендлера через lesson_service._uow
             finished = await EngagementService(lesson_service._uow).record_quest_progress(user_id=callback.from_user.id, quest_type="lesson")
             for f in finished:
