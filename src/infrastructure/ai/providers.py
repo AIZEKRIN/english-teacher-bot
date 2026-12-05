@@ -81,6 +81,7 @@ class OllamaProvider:
                     input_tokens=int(data.get("prompt_eval_count") or 0),
                     output_tokens=int(data.get("eval_count") or 0),
                     latency_ms=int((time.monotonic() - started) * 1000),
+                    model=model,
                 )
         except AIProviderError:
             raise
@@ -189,9 +190,10 @@ class OpenAICompatibleProvider:
         if client is None:
             raise AIProviderError(self.name, f"{self.name} is not configured", retryable=False)
         started = time.monotonic()
+        used_model = self._select_model(max_tokens)
         try:
             response = await client.chat.completions.create(
-                model=self._select_model(max_tokens),
+                model=used_model,
                 messages=messages,
                 max_tokens=max_tokens,
                 temperature=temperature,
@@ -206,6 +208,7 @@ class OpenAICompatibleProvider:
                 input_tokens=int(getattr(usage, "prompt_tokens", 0) or 0),
                 output_tokens=int(getattr(usage, "completion_tokens", 0) or 0),
                 latency_ms=int((time.monotonic() - started) * 1000),
+                model=used_model,
             )
         except AIProviderError:
             raise

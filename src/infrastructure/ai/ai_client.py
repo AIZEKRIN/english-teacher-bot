@@ -94,6 +94,7 @@ class AIClient:
         return {
             "text": result.text,
             "provider": result.provider,
+            "model": result.model or result.provider,
             "input_tokens": result.input_tokens,
             "output_tokens": result.output_tokens,
             "latency_ms": result.latency_ms,

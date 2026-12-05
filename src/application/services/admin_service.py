@@ -71,6 +71,20 @@ class AdminService:
     async def ai_status(self, *, force: bool = False) -> dict:
         return await self._ai.health_snapshot(force=force)
 
+    async def cost_report(self) -> dict:
+        """Расходы на ИИ: сегодня / 7 дней / 30 дней / всё время."""
+        from datetime import timedelta
+
+        now = datetime.now(timezone.utc)
+        today_start = datetime(now.year, now.month, now.day, tzinfo=timezone.utc)
+        repo = self._uow.ai_usage
+        return {
+            "today": await repo.totals_since(today_start),
+            "week": await repo.totals_since(now - timedelta(days=7)),
+            "month": await repo.totals_since(now - timedelta(days=30)),
+            "all": await repo.totals_since(datetime(2000, 1, 1, tzinfo=timezone.utc)),
+        }
+
     async def recent_audit(self, limit: int = 15) -> list:
         """Последние записи журнала действий админов."""
         return await self._uow.admin_audit.recent(limit)

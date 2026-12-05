@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import ForeignKey, Integer, DateTime, func
+from sqlalchemy import ForeignKey, Integer, DateTime, Float, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 from src.infrastructure.db.base import Base
 
@@ -11,4 +11,8 @@ class AIUsageORM(Base):
     requests: Mapped[int] = mapped_column(Integer, default=0)
     input_tokens: Mapped[int] = mapped_column(Integer, default=0)
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    # Учёт расходов: модель чата, символы TTS и стоимость в рублях.
+    model: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    tts_chars: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    cost_rub: Mapped[float] = mapped_column(Float, default=0.0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())

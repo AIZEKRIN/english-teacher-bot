@@ -17,6 +17,8 @@ from src.application.services.admin_service import AdminService
 from src.application.services.admin_actions_service import AdminActionsService
 from src.application.services.ai_management_service import AIManagementService, POPULAR_MODELS
 from src.application.services.premium_service import PremiumService
+from src.application.services.ai_pricing_service import AIPricingService
+from src.application.unit_of_work import UnitOfWork
 from src.infrastructure.config.settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -69,6 +71,7 @@ def _menu() -> InlineKeyboardMarkup:
                 InlineKeyboardButton(text="📜 Журнал", callback_data="admin:audit"),
             ],
             [InlineKeyboardButton(text="🤖 Управление ИИ", callback_data="admin:aimgr")],
+            [InlineKeyboardButton(text="💸 Расходы на ИИ", callback_data="admin:costs")],
             [InlineKeyboardButton(text="🔄 Обновить", callback_data="admin:refresh")],
         ]
     )
@@ -126,6 +129,7 @@ async def admin_callback(
     actions: FromDishka[AdminActionsService],
     premium_service: FromDishka[PremiumService],
     ai_mgmt: FromDishka[AIManagementService],
+    uow: FromDishka[UnitOfWork],
 ) -> None:
     if not await _guard_callback(callback, settings):
         return
@@ -258,6 +262,11 @@ async def admin_callback(
         return
     elif action == "aimgr":
         text, kb = await _render_ai_management(ai_mgmt)
+        await callback.message.edit_text(text, reply_markup=kb, parse_mode="HTML")
+        await callback.answer()
+        return
+    elif action == "costs":
+        text, kb = await _render_costs(service, uow)
         await callback.message.edit_text(text, reply_markup=kb, parse_mode="HTML")
         await callback.answer()
         return
@@ -713,6 +722,69 @@ async def admin_ai_reset(
     await actions.log_action(callback.from_user.id, "reset_routerai_settings", None, "reverted to .env")
     await callback.answer("♻️ Настройки ИИ сброшены к .env")
     text, kb = await _render_ai_management(ai_mgmt)
+    try:
+        await callback.message.edit_text(text, reply_markup=kb, parse_mode="HTML")
+    except TelegramBadRequest:
+        pass
+
+
+# ═══════════════════════════════════════════════
+# Расходы на ИИ (₽): сегодня / неделя / месяц / всё время
+# ═══════════════════════════════════════════════
+
+def _fmt_rub(v: float) -> str:
+    return f"{v:.2f}" if v >= 0.01 else f"{v:.4f}"
+
+
+async def _render_costs(service: AdminService, uow: UnitOfWork) -> tuple[str, InlineKeyboardMarkup]:
+    report = await service.cost_report()
+    pricing = AIPricingService(uow)
+    age = await pricing.prices_age_hours()
+    prices_note = f"цены обновлены {age:.0f} ч назад" if age is not None else "цены: дефолтный снимок каталога"
+    today = report["today"]
+    lines = [
+        "💸 <b>Расходы на ИИ</b>",
+        "",
+        f"<b>Сегодня: {_fmt_rub(today['cost_rub'])} ₽</b> ({today['requests']} запросов)",
+    ]
+    for row in today["by_model"]:
+        lines.append(f"  • {escape(row['model'])}: {_fmt_rub(row['cost_rub'])} ₽ ({row['requests']} запр.)")
+    if today["tts_chars"]:
+        lines.append(f"  🔊 Озвучка: {today['tts_chars']} символов")
+    lines += [
+        "",
+        f"За 7 дней: <b>{_fmt_rub(report['week']['cost_rub'])} ₽</b> ({report['week']['requests']} запр.)",
+        f"За 30 дней: <b>{_fmt_rub(report['month']['cost_rub'])} ₽</b> ({report['month']['requests']} запр.)",
+        f"Всё время: <b>{_fmt_rub(report['all']['cost_rub'])} ₽</b> ({report['all']['requests']} запр.)",
+        "",
+        "🎙 Распознавание речи (Whisper): <b>бесплатно</b> (локально на сервере)",
+        f"<i>Токены сегодня: in={today['input_tokens']}, out={today['output_tokens']}; {prices_note}.</i>",
+    ]
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🔄 Обновить цены из каталога", callback_data="adm:prices")],
+        [InlineKeyboardButton(text="⬅️ Админка", callback_data="admin:home")],
+    ])
+    return "\n".join(lines), kb
+
+
+@router.callback_query(F.data == "adm:prices")
+async def admin_refresh_prices(
+    callback: CallbackQuery,
+    settings: FromDishka[Settings],
+    service: FromDishka[AdminService],
+    uow: FromDishka[UnitOfWork],
+    actions: FromDishka[AdminActionsService],
+) -> None:
+    if not await _guard_callback(callback, settings):
+        return
+    try:
+        count = await AIPricingService(uow).refresh_prices()
+        await actions.log_action(callback.from_user.id, "refresh_ai_prices", None, f"models={count}")
+        await callback.answer(f"✅ Цены обновлены ({count} моделей)")
+    except Exception as exc:
+        await callback.answer(f"⚠️ Не удалось: {str(exc)[:120]}", show_alert=True)
+        return
+    text, kb = await _render_costs(service, uow)
     try:
         await callback.message.edit_text(text, reply_markup=kb, parse_mode="HTML")
     except TelegramBadRequest:

@@ -1,4 +1,4 @@
-import asyncio
+﻿import asyncio
 import logging
 import os
 import tempfile
@@ -21,7 +21,7 @@ from src.presentation.keyboards import main_menu, ai_menu, roleplay_menu, back_t
 logger = logging.getLogger(__name__)
 router = Router(name="ai_chat")
 
-# Защита от зависания: максимум 3 минуты на ответ ИИ.
+# Р—Р°С‰РёС‚Р° РѕС‚ Р·Р°РІРёСЃР°РЅРёСЏ: РјР°РєСЃРёРјСѓРј 3 РјРёРЅСѓС‚С‹ РЅР° РѕС‚РІРµС‚ РР.
 AI_TIMEOUT = 180
 
 
@@ -32,8 +32,8 @@ class AIChatFSM(StatesGroup):
 
 
 def _clean_markdown(text: str) -> str:
-    """Убираем markdown-разметку и экранируем HTML-спецсимволы (<, >, &),
-    т.к. в боте HTML parse_mode, а текст приходит от AI (недоверенный)."""
+    """РЈР±РёСЂР°РµРј markdown-СЂР°Р·РјРµС‚РєСѓ Рё СЌРєСЂР°РЅРёСЂСѓРµРј HTML-СЃРїРµС†СЃРёРјРІРѕР»С‹ (<, >, &),
+    С‚.Рє. РІ Р±РѕС‚Рµ HTML parse_mode, Р° С‚РµРєСЃС‚ РїСЂРёС…РѕРґРёС‚ РѕС‚ AI (РЅРµРґРѕРІРµСЂРµРЅРЅС‹Р№)."""
     cleaned = (
         text.replace("**", "")
         .replace("__", "")
@@ -57,26 +57,26 @@ def _safe_unlink(path: str) -> None:
 
 
 async def _call_ai(coro, message: Message) -> str | None:
-    """Вызвать ИИ с таймаутом. None — если не дождались."""
+    """Р’С‹Р·РІР°С‚СЊ РР СЃ С‚Р°Р№РјР°СѓС‚РѕРј. None вЂ” РµСЃР»Рё РЅРµ РґРѕР¶РґР°Р»РёСЃСЊ."""
     try:
         return await asyncio.wait_for(coro, timeout=AI_TIMEOUT)
     except asyncio.TimeoutError:
         await message.answer(
-            "⏳ <b>ИИ думает слишком долго</b> (>3 мин).\n\n"
-            "Попробуй ещё раз или переформулируй вопрос покороче.",
+            "вЏі <b>РР РґСѓРјР°РµС‚ СЃР»РёС€РєРѕРј РґРѕР»РіРѕ</b> (>3 РјРёРЅ).\n\n"
+            "РџРѕРїСЂРѕР±СѓР№ РµС‰С‘ СЂР°Р· РёР»Рё РїРµСЂРµС„РѕСЂРјСѓР»РёСЂСѓР№ РІРѕРїСЂРѕСЃ РїРѕРєРѕСЂРѕС‡Рµ.",
             parse_mode="HTML",
         )
         return None
     except Exception as e:
         await message.answer(
-            f"⚠️ <b>Ошибка ИИ:</b> {html_escape(str(e)[:200], quote=False)}",
+            f"вљ пёЏ <b>РћС€РёР±РєР° РР:</b> {html_escape(str(e)[:200], quote=False)}",
             parse_mode="HTML",
         )
         return None
 
 
 async def _transcribe_voice(message: Message, stt_service: STTService) -> str | None:
-    """Скачивает голосовое из Telegram → WAV 16kHz → STT."""
+    """РЎРєР°С‡РёРІР°РµС‚ РіРѕР»РѕСЃРѕРІРѕРµ РёР· Telegram в†’ WAV 16kHz в†’ STT."""
     if not message.voice:
         return None
     await message.bot.send_chat_action(message.chat.id, "typing")
@@ -89,20 +89,20 @@ async def _transcribe_voice(message: Message, stt_service: STTService) -> str | 
         ok = await to_wav_16k(ogg_path, wav_path)
         if not ok:
             await message.answer(
-                "⚠️ Не удалось конвертировать аудио. Попробуй ещё раз.",
+                "вљ пёЏ РќРµ СѓРґР°Р»РѕСЃСЊ РєРѕРЅРІРµСЂС‚РёСЂРѕРІР°С‚СЊ Р°СѓРґРёРѕ. РџРѕРїСЂРѕР±СѓР№ РµС‰С‘ СЂР°Р·.",
                 parse_mode="HTML",
             )
             return None
         text, source = await stt_service.transcribe(wav_path)
         if not text:
             await message.answer(
-                "🤷 <b>Не удалось распознать речь.</b>\n\n"
-                "💡 Говори чётче и не спеши.",
+                "рџ¤· <b>РќРµ СѓРґР°Р»РѕСЃСЊ СЂР°СЃРїРѕР·РЅР°С‚СЊ СЂРµС‡СЊ.</b>\n\n"
+                "рџ’Ў Р“РѕРІРѕСЂРё С‡С‘С‚С‡Рµ Рё РЅРµ СЃРїРµС€Рё.",
                 parse_mode="HTML",
             )
             return None
         await message.answer(
-            f"🎙 <i>Распознано ({html_escape(source, quote=False)}):</i>\n{html_escape(text, quote=False)}",
+            f"рџЋ™ <i>Р Р°СЃРїРѕР·РЅР°РЅРѕ ({html_escape(source, quote=False)}):</i>\n{html_escape(text, quote=False)}",
             parse_mode="HTML",
         )
         return text
@@ -112,14 +112,22 @@ async def _transcribe_voice(message: Message, stt_service: STTService) -> str | 
 
 
 async def _send_voice_reply(
-    message: Message, text: str, tts_service: TTSService
+    message: Message, text: str, tts_service: TTSService, ai_service: AIService | None = None
 ) -> None:
-    """Синтезирует и отправляет голосовой ответ (если TTS доступен)."""
+    """РЎРёРЅС‚РµР·РёСЂСѓРµС‚ Рё РѕС‚РїСЂР°РІР»СЏРµС‚ РіРѕР»РѕСЃРѕРІРѕР№ РѕС‚РІРµС‚ (РµСЃР»Рё TTS РґРѕСЃС‚СѓРїРµРЅ)."""
     ogg_path = await tts_service.synthesize(text)
     if not ogg_path:
         return
     try:
         await message.answer_voice(FSInputFile(ogg_path))
+        # РЈС‡С‘С‚ СЂР°СЃС…РѕРґРѕРІ РЅР° РѕР·РІСѓС‡РєСѓ (СЃРёРјРІРѕР»С‹, СЃС‚РѕРёРјРѕСЃС‚СЊ) вЂ” РїРѕСЃР»Рµ СѓСЃРїРµС€РЅРѕР№ РѕС‚РїСЂР°РІРєРё.
+        if ai_service is not None and message.from_user is not None:
+            try:
+                import re as _re
+                chars = len(_re.sub(r"<[^>]+>", "", text)[:600])
+                await ai_service.record_tts(message.from_user.id, chars)
+            except Exception:
+                logger.exception("TTS usage accounting failed")
     except Exception as exc:
         logger.error("voice reply failed: %s", exc)
     finally:
@@ -127,48 +135,49 @@ async def _send_voice_reply(
 
 
 async def _record_usage(ai_service: AIService, user_id: int, usage: dict) -> None:
-    """Списать квоту после успешной отправки. Ошибка учёта не должна ломать ответ."""
+    """РЎРїРёСЃР°С‚СЊ РєРІРѕС‚Сѓ РїРѕСЃР»Рµ СѓСЃРїРµС€РЅРѕР№ РѕС‚РїСЂР°РІРєРё. РћС€РёР±РєР° СѓС‡С‘С‚Р° РЅРµ РґРѕР»Р¶РЅР° Р»РѕРјР°С‚СЊ РѕС‚РІРµС‚."""
     try:
         await ai_service.record_success(
             user_id,
             input_tokens=usage.get("input_tokens", 0),
             output_tokens=usage.get("output_tokens", 0),
+            model=usage.get("model"),
         )
     except Exception:
         logger.exception("AI usage accounting failed for user %s", user_id)
 
 
-@router.message(F.text == "🤖 AI-чат")
+@router.message(F.text == "рџ¤– AI-С‡Р°С‚")
 async def ai_main(message: Message, state: FSMContext):
     await state.clear()
     await message.answer(
-        "🤖 <b>AI-чат</b>\n\n"
-        "Выбери режим:\n"
-        "• <b>Свободный чат</b> — общайся с ИИ на любую тему (можно голосом!)\n"
-        "• <b>Ролевая игра</b> — тренируй диалоги в сценках (можно голосом!)\n"
-        "• <b>Проверка эссе</b> — отправь текст, получи разбор ошибок",
+        "рџ¤– <b>AI-С‡Р°С‚</b>\n\n"
+        "Р’С‹Р±РµСЂРё СЂРµР¶РёРј:\n"
+        "вЂў <b>РЎРІРѕР±РѕРґРЅС‹Р№ С‡Р°С‚</b> вЂ” РѕР±С‰Р°Р№СЃСЏ СЃ РР РЅР° Р»СЋР±СѓСЋ С‚РµРјСѓ (РјРѕР¶РЅРѕ РіРѕР»РѕСЃРѕРј!)\n"
+        "вЂў <b>Р РѕР»РµРІР°СЏ РёРіСЂР°</b> вЂ” С‚СЂРµРЅРёСЂСѓР№ РґРёР°Р»РѕРіРё РІ СЃС†РµРЅРєР°С… (РјРѕР¶РЅРѕ РіРѕР»РѕСЃРѕРј!)\n"
+        "вЂў <b>РџСЂРѕРІРµСЂРєР° СЌСЃСЃРµ</b> вЂ” РѕС‚РїСЂР°РІСЊ С‚РµРєСЃС‚, РїРѕР»СѓС‡Рё СЂР°Р·Р±РѕСЂ РѕС€РёР±РѕРє",
         reply_markup=ai_menu(),
         parse_mode="HTML",
     )
 
 
-# ═══════════════════════════════════════════════
-# Свободный чат
-# ═══════════════════════════════════════════════
-@router.message(F.text == "💬 Свободный чат")
+# в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
+# РЎРІРѕР±РѕРґРЅС‹Р№ С‡Р°С‚
+# в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
+@router.message(F.text == "рџ’¬ РЎРІРѕР±РѕРґРЅС‹Р№ С‡Р°С‚")
 async def free_chat_start(message: Message, state: FSMContext):
     await state.set_state(AIChatFSM.free_chat)
     await state.update_data(history=[])
     await message.answer(
-        "💬 <b>Свободный чат</b>\n\n"
-        "Пиши текстом или отправляй <b>голосовые</b> — я отвечу!\n"
-        "Для выхода нажми <b>🔙 Назад</b>.",
+        "рџ’¬ <b>РЎРІРѕР±РѕРґРЅС‹Р№ С‡Р°С‚</b>\n\n"
+        "РџРёС€Рё С‚РµРєСЃС‚РѕРј РёР»Рё РѕС‚РїСЂР°РІР»СЏР№ <b>РіРѕР»РѕСЃРѕРІС‹Рµ</b> вЂ” СЏ РѕС‚РІРµС‡Сѓ!\n"
+        "Р”Р»СЏ РІС‹С…РѕРґР° РЅР°Р¶РјРё <b>рџ”™ РќР°Р·Р°Рґ</b>.",
         reply_markup=back_to_ai_menu_kb(),
         parse_mode="HTML",
     )
 
 
-@router.message(AIChatFSM.free_chat, F.text == "🔙 Назад")
+@router.message(AIChatFSM.free_chat, F.text == "рџ”™ РќР°Р·Р°Рґ")
 async def free_chat_back(message: Message, state: FSMContext):
     await state.clear()
     await ai_main(message, state)
@@ -195,10 +204,10 @@ async def free_chat_handler(
         return
 
     await message.answer(
-        f"🤖 <b>AI:</b>\n\n{_clean_markdown(response)}",
+        f"рџ¤– <b>AI:</b>\n\n{_clean_markdown(response)}",
         parse_mode="HTML",
     )
-    # Квота списывается только после успешной отправки ответа.
+    # РљРІРѕС‚Р° СЃРїРёСЃС‹РІР°РµС‚СЃСЏ С‚РѕР»СЊРєРѕ РїРѕСЃР»Рµ СѓСЃРїРµС€РЅРѕР№ РѕС‚РїСЂР°РІРєРё РѕС‚РІРµС‚Р°.
     await _record_usage(ai_service, message.from_user.id, usage)
 
     history.append({"role": "user", "content": message.text})
@@ -234,7 +243,7 @@ async def free_chat_voice(
         return
 
     await message.answer(
-        f"🤖 <b>AI:</b>\n\n{_clean_markdown(response)}",
+        f"рџ¤– <b>AI:</b>\n\n{_clean_markdown(response)}",
         parse_mode="HTML",
     )
     await _record_usage(ai_service, message.from_user.id, usage)
@@ -243,37 +252,37 @@ async def free_chat_voice(
     history.append({"role": "assistant", "content": response})
     history = history[-20:]
     await state.update_data(history=history)
-    # Дублируем ответ голосом
-    await _send_voice_reply(message, response, tts_service)
+    # Р”СѓР±Р»РёСЂСѓРµРј РѕС‚РІРµС‚ РіРѕР»РѕСЃРѕРј
+    await _send_voice_reply(message, response, tts_service, ai_service)
 
 
-# ═══════════════════════════════════════════════
-# Ролевая игра
-# ═══════════════════════════════════════════════
-@router.message(F.text == "🎭 Ролевая игра")
+# в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
+# Р РѕР»РµРІР°СЏ РёРіСЂР°
+# в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
+@router.message(F.text == "рџЋ­ Р РѕР»РµРІР°СЏ РёРіСЂР°")
 async def roleplay_start(message: Message, state: FSMContext):
     await message.answer(
-        "🎭 <b>Ролевая игра</b>\n\n"
-        "Выбери сценарий:",
+        "рџЋ­ <b>Р РѕР»РµРІР°СЏ РёРіСЂР°</b>\n\n"
+        "Р’С‹Р±РµСЂРё СЃС†РµРЅР°СЂРёР№:",
         reply_markup=roleplay_menu(),
         parse_mode="HTML",
     )
 
 
-@router.message(F.text.in_(["☕ Заказ в кафе", "💼 Деловая встреча", "🎤 Интервью"]))
+@router.message(F.text.in_(["в• Р—Р°РєР°Р· РІ РєР°С„Рµ", "рџ’ј Р”РµР»РѕРІР°СЏ РІСЃС‚СЂРµС‡Р°", "рџЋ¤ РРЅС‚РµСЂРІСЊСЋ"]))
 async def roleplay_scene(message: Message, state: FSMContext):
     await state.set_state(AIChatFSM.roleplay)
     await state.update_data(scene=message.text, history=[])
     await message.answer(
-        f"🎭 <b>Сценарий:</b> {message.text}\n\n"
-        "AI начинает диалог... Пиши текстом или отправляй <b>голосовые</b>.\n"
-        "Для выхода нажми <b>🔙 Назад</b>.",
+        f"рџЋ­ <b>РЎС†РµРЅР°СЂРёР№:</b> {message.text}\n\n"
+        "AI РЅР°С‡РёРЅР°РµС‚ РґРёР°Р»РѕРі... РџРёС€Рё С‚РµРєСЃС‚РѕРј РёР»Рё РѕС‚РїСЂР°РІР»СЏР№ <b>РіРѕР»РѕСЃРѕРІС‹Рµ</b>.\n"
+        "Р”Р»СЏ РІС‹С…РѕРґР° РЅР°Р¶РјРё <b>рџ”™ РќР°Р·Р°Рґ</b>.",
         reply_markup=back_to_ai_menu_kb(),
         parse_mode="HTML",
     )
 
 
-@router.message(AIChatFSM.roleplay, F.text == "🔙 Назад")
+@router.message(AIChatFSM.roleplay, F.text == "рџ”™ РќР°Р·Р°Рґ")
 async def roleplay_back(message: Message, state: FSMContext):
     await state.clear()
     await ai_main(message, state)
@@ -287,7 +296,7 @@ async def roleplay_handler(
     user_service: FromDishka[UserService],
 ):
     data = await state.get_data()
-    scene = data.get("scene", "☕ Заказ в кафе")
+    scene = data.get("scene", "в• Р—Р°РєР°Р· РІ РєР°С„Рµ")
     history = data.get("history", [])
 
     await message.bot.send_chat_action(message.chat.id, "typing")
@@ -301,7 +310,7 @@ async def roleplay_handler(
         return
 
     await message.answer(
-        f"🎭 <b>Персонаж:</b>\n\n{_clean_markdown(response)}",
+        f"рџЋ­ <b>РџРµСЂСЃРѕРЅР°Р¶:</b>\n\n{_clean_markdown(response)}",
         parse_mode="HTML",
     )
     await _record_usage(ai_service, message.from_user.id, usage)
@@ -326,7 +335,7 @@ async def roleplay_voice(
         return
 
     data = await state.get_data()
-    scene = data.get("scene", "☕ Заказ в кафе")
+    scene = data.get("scene", "в• Р—Р°РєР°Р· РІ РєР°С„Рµ")
     history = data.get("history", [])
 
     await message.bot.send_chat_action(message.chat.id, "typing")
@@ -340,7 +349,7 @@ async def roleplay_voice(
         return
 
     await message.answer(
-        f"🎭 <b>Персонаж:</b>\n\n{_clean_markdown(response)}",
+        f"рџЋ­ <b>РџРµСЂСЃРѕРЅР°Р¶:</b>\n\n{_clean_markdown(response)}",
         parse_mode="HTML",
     )
     await _record_usage(ai_service, message.from_user.id, usage)
@@ -349,25 +358,25 @@ async def roleplay_voice(
     history.append({"role": "assistant", "content": response})
     history = history[-20:]
     await state.update_data(history=history)
-    await _send_voice_reply(message, response, tts_service)
+    await _send_voice_reply(message, response, tts_service, ai_service)
 
 
-# ═══════════════════════════════════════════════
-# Проверка эссе (только текст — голосовые не имеет смысла)
-# ═══════════════════════════════════════════════
-@router.message(F.text == "✍️ Проверка эссе")
+# в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
+# РџСЂРѕРІРµСЂРєР° СЌСЃСЃРµ (С‚РѕР»СЊРєРѕ С‚РµРєСЃС‚ вЂ” РіРѕР»РѕСЃРѕРІС‹Рµ РЅРµ РёРјРµРµС‚ СЃРјС‹СЃР»Р°)
+# в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
+@router.message(F.text == "вњЌпёЏ РџСЂРѕРІРµСЂРєР° СЌСЃСЃРµ")
 async def essay_start(message: Message, state: FSMContext):
     await state.set_state(AIChatFSM.essay_check)
     await message.answer(
-        "✍️ <b>Проверка эссе</b>\n\n"
-        "Отправь текст на английском — я разберу ошибки, оценю грамматику и предложу улучшения.\n\n"
-        "Для отмены нажми <b>🔙 Назад</b>.",
+        "вњЌпёЏ <b>РџСЂРѕРІРµСЂРєР° СЌСЃСЃРµ</b>\n\n"
+        "РћС‚РїСЂР°РІСЊ С‚РµРєСЃС‚ РЅР° Р°РЅРіР»РёР№СЃРєРѕРј вЂ” СЏ СЂР°Р·Р±РµСЂСѓ РѕС€РёР±РєРё, РѕС†РµРЅСЋ РіСЂР°РјРјР°С‚РёРєСѓ Рё РїСЂРµРґР»РѕР¶Сѓ СѓР»СѓС‡С€РµРЅРёСЏ.\n\n"
+        "Р”Р»СЏ РѕС‚РјРµРЅС‹ РЅР°Р¶РјРё <b>рџ”™ РќР°Р·Р°Рґ</b>.",
         reply_markup=back_to_ai_menu_kb(),
         parse_mode="HTML",
     )
 
 
-@router.message(AIChatFSM.essay_check, F.text == "🔙 Назад")
+@router.message(AIChatFSM.essay_check, F.text == "рџ”™ РќР°Р·Р°Рґ")
 async def essay_back(message: Message, state: FSMContext):
     await state.clear()
     await ai_main(message, state)
@@ -383,7 +392,7 @@ async def essay_handler(
     text = message.text
     if len(text) < 20:
         await message.answer(
-            "⚠️ Текст слишком короткий. Напиши хотя бы 20 символов.",
+            "вљ пёЏ РўРµРєСЃС‚ СЃР»РёС€РєРѕРј РєРѕСЂРѕС‚РєРёР№. РќР°РїРёС€Рё С…РѕС‚СЏ Р±С‹ 20 СЃРёРјРІРѕР»РѕРІ.",
             parse_mode="HTML",
         )
         return
@@ -399,8 +408,8 @@ async def essay_handler(
         return
 
     await message.answer(
-        f"✍️ <b>Результат проверки:</b>\n\n{_clean_markdown(result)}\n\n"
-        f"Чтобы проверить ещё один текст, нажми <b>✍️ Проверка эссе</b>.",
+        f"вњЌпёЏ <b>Р РµР·СѓР»СЊС‚Р°С‚ РїСЂРѕРІРµСЂРєРё:</b>\n\n{_clean_markdown(result)}\n\n"
+        f"Р§С‚РѕР±С‹ РїСЂРѕРІРµСЂРёС‚СЊ РµС‰С‘ РѕРґРёРЅ С‚РµРєСЃС‚, РЅР°Р¶РјРё <b>вњЌпёЏ РџСЂРѕРІРµСЂРєР° СЌСЃСЃРµ</b>.",
         reply_markup=ai_menu(),
         parse_mode="HTML",
     )
@@ -412,13 +421,13 @@ async def essay_handler(
 @router.message(AIChatFSM.essay_check, F.voice)
 async def essay_voice(message: Message):
     await message.answer(
-        "🎙 <b>Для эссе нужен текст.</b>\n\n"
-        "Отправь эссе текстом — голосовые не принимаются.",
+        "рџЋ™ <b>Р”Р»СЏ СЌСЃСЃРµ РЅСѓР¶РµРЅ С‚РµРєСЃС‚.</b>\n\n"
+        "РћС‚РїСЂР°РІСЊ СЌСЃСЃРµ С‚РµРєСЃС‚РѕРј вЂ” РіРѕР»РѕСЃРѕРІС‹Рµ РЅРµ РїСЂРёРЅРёРјР°СЋС‚СЃСЏ.",
         parse_mode="HTML",
     )
 
 
-@router.message(F.text == "🔙 Назад")
+@router.message(F.text == "рџ”™ РќР°Р·Р°Рґ")
 async def back_handler(message: Message, state: FSMContext):
     current = await state.get_state()
     if current is not None:
@@ -426,7 +435,7 @@ async def back_handler(message: Message, state: FSMContext):
         await ai_main(message, state)
     else:
         await message.answer(
-            "👋 Главное меню.",
+            "рџ‘‹ Р“Р»Р°РІРЅРѕРµ РјРµРЅСЋ.",
             reply_markup=main_menu(),
             parse_mode="HTML",
         )
