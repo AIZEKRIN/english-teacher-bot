@@ -7,6 +7,7 @@ from aiogram.filters import Command, CommandStart
 from dishka.integrations.aiogram import FromDishka
 
 from src.application.services import UserService, AssessmentService
+from src.application.services.engagement_service import EngagementService, TRIAL_DAYS
 from src.presentation.keyboards import main_menu
 from src.presentation.handlers.assessment import offer_assessment
 
@@ -20,6 +21,7 @@ async def cmd_start(
     command: CommandStart,
     user_service: FromDishka[UserService],
     assessment_service: FromDishka[AssessmentService],
+    engagement: FromDishka[EngagementService],
 ) -> None:
     """Обработчик /start — регистрирует пользователя, обрабатывает
     реферальный deep link (ref_{user_id}) и показывает меню."""
@@ -50,6 +52,12 @@ async def cmd_start(
     name = html_escape(user.full_name or "друг", quote=False)
     profile = await assessment_service.get_profile(message.from_user.id)
     bonus_line = "\n🎁 Бонус за приглашение: <b>+100 XP</b>!" if referral_bonus else ""
+    # Триал Premium новичку (3 дня): конверсия в оплату.
+    try:
+        if await engagement.grant_trial_if_new(message.from_user.id):
+            bonus_line += f"\n💎 Тебе открыт <b>Premium на {TRIAL_DAYS} дня</b> бесплатно — 500 AI-запросов/день!"
+    except Exception:
+        logger.exception("TRIAL: не удалось выдать триал")
     await message.answer(
         f"👋 Привет, <b>{name}</b>!\n\n"
         f"Я — твой помощник в изучении английского.{bonus_line}",

@@ -2,7 +2,7 @@
 (ежедневно 19:00) и еженедельный отчёт (вс 20:00, МСК)."""
 import asyncio
 import logging
-from datetime import datetime
+from datetime import UTC, datetime
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramRetryAfter
@@ -216,6 +216,46 @@ async def send_weekly_reports(bot: Bot, session_factory) -> None:
     logger.info("SCHED: отчёт отправлен %d пользователям (ошибок: %d)", sent, failed)
 
 
+async def send_reactivation(bot: Bot, session_factory) -> None:
+    """Ежедневно в 12:00 — мягкое возвращение «спящих» (3+ дня без активности).
+
+    Не чаще раза в 4 дня на пользователя (по last_activity после отправки не трогаем,
+    поэтому используем отдельный флаг через app_settings-ключ на юзера).
+    """
+    from src.application.services.engagement_service import EngagementService
+
+    async with session_factory() as session:
+        uow = UnitOfWork(session)
+        users = await EngagementService(uow).inactive_users(days=3)
+        # Антиспам: помечаем дату последней реактивации per-user.
+        sent = 0
+        for user in users:
+            key = f"reactivated_{user.user_id}"
+            last = await uow.app_settings.get(key)
+            now = datetime.now(UTC)
+            if last:
+                try:
+                    if (now - datetime.fromisoformat(last)).days < 4:
+                        continue
+                except ValueError:
+                    pass
+            due = await uow.vocabulary.count_due_words(user.user_id)
+            text = (
+                "👋 Давно не виделись!\n\n"
+                + (f"🧠 У тебя <b>{due}</b> слов ждут повторения — не теряй прогресс!\n" if due else "")
+                + f"🔥 Твой стрик: {user.streak}. Вернись сегодня и сохрани его!\n\n"
+                "Загляни в «📅 План дня» — там всё на сегодня."
+            )
+            try:
+                await _send_throttled(bot, user.user_id, text, parse_mode="HTML")
+                sent += 1
+                async with uow:
+                    await uow.app_settings.set(key, now.isoformat())
+            except Exception as e:
+                logger.warning("SCHED: реактивация не доставлена %d: %s", user.user_id, e)
+    logger.info("SCHED: реактивация отправлена %d пользователям", sent)
+
+
 def _plural_words(n: int) -> str:
     """Русская плюрализация: 1 слово / 2 слова / 5 слов."""
     if n % 10 == 1 and n % 100 != 11:
@@ -315,6 +355,18 @@ def create_scheduler(bot: Bot, session_factory) -> AsyncIOScheduler:
         id="review_reminders",
         name="Напоминание о повторении слов 19:00",
         replace_existing=True,
+    )
+    scheduler.add_job(
+        send_reactivation,
+        "cron",
+        hour=12,
+        minute=0,
+        args=[bot, session_factory],
+        id="reactivation",
+        name="Реактивация спящих 12:00",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
     )
     scheduler.add_job(
         send_weekly_reports,

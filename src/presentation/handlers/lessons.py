@@ -292,6 +292,16 @@ async def process_answer(
 
     if current >= total:
         await _finish_test(callback.message, state, callback.from_user.id, lesson_service, user_service)
+        # Квест дня «пройди тест урока».
+        try:
+            from src.application.services.engagement_service import EngagementService
+            from src.application.unit_of_work import UnitOfWork
+            # uow берём из dishka-контейнера хендлера через lesson_service._uow
+            finished = await EngagementService(lesson_service._uow).record_quest_progress(user_id=callback.from_user.id, quest_type="lesson")
+            for f in finished:
+                await callback.message.answer(f"🎯 <b>Квест выполнен!</b> {escape(f['description'])} — +{f['reward_xp']} XP", parse_mode="HTML")
+        except Exception:
+            pass
     else:
         await _send_question(callback.message, state)
 

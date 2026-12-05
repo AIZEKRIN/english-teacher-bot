@@ -130,6 +130,14 @@ async def pronunciation_check(
     if xp > 0:
         await user_service.award_xp(message.from_user.id, xp)
         lines.append(f"\n⭐ +{xp} XP")
+    # Квест дня «потренируй произношение».
+    try:
+        from src.application.services.engagement_service import EngagementService
+        finished = await EngagementService(user_service._uow).record_quest_progress(message.from_user.id, "pronunciation")
+        for f in finished:
+            lines.append(f"🎯 Квест выполнен! {f['description']} — +{f['reward_xp']} XP")
+    except Exception:
+        pass
     lines.append("\nПовтори голосом эту же фразу или выбери следующую 👇")
 
     kb = InlineKeyboardMarkup(inline_keyboard=[

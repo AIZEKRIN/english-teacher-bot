@@ -229,6 +229,15 @@ async def review_answer(
     await adaptive_service.record_skill_answer(message.from_user.id, "vocabulary", quality >= 4)
     await user_service.award_xp(message.from_user.id, 3 if quality < 4 else 7)
 
+    # Квест дня «повтори 5 слов».
+    try:
+        from src.application.services.engagement_service import EngagementService
+        finished = await EngagementService(vocab_service._uow).record_quest_progress(message.from_user.id, "vocab")
+        for f in finished:
+            await message.answer(f"🎯 <b>Квест выполнен!</b> {f['description']} — +{f['reward_xp']} XP", parse_mode="HTML")
+    except Exception:
+        pass
+
     if quality >= 4:
         feedback = "🟢 Отлично! Следующее повторение через несколько дней."
     elif quality == 3:

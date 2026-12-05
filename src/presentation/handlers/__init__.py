@@ -16,6 +16,7 @@ from src.presentation.handlers.progress import router as progress_router
 from src.presentation.handlers.admin import router as admin_router
 from src.presentation.handlers.premium import router as premium_router
 from src.presentation.handlers.pronunciation import router as pronunciation_router
+from src.presentation.handlers.daily_plan import router as daily_plan_router
 from src.presentation.filters import IsAdmin
 
 # Безопасность: весь админ-роутер (команды, callback-кнопки и будущие
@@ -33,6 +34,7 @@ def get_routers() -> list[Router]:
         admin_router,
         premium_router,
         pronunciation_router,
+        daily_plan_router,
         base_router,
         profile_router,
         lessons_router,
