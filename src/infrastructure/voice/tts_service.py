@@ -35,15 +35,16 @@ class EdgeTTSEngine(TTSEngine):
 
     name = "edge"
 
-    def __init__(self, timeout: float = 8.0):
-        # 8 сек — компромисс: если сеть медленная, не ждём 15 сек.
-        # pyttsx3 в race отдаёт за 2-3 сек, так что обычно побеждает он.
+    def __init__(self, timeout: float = 15.0, cooldown_seconds: float = 300.0):
         self._timeout = timeout
         self._import_ok: bool | None = None
-        self._proxy_dead: bool = False
+        # Временный cooldown вместо вечного отключения: Microsoft может
+        # блокировать датацентровые IP (VPS), но через 5 минут пробуем снова.
+        self._cooldown_seconds = cooldown_seconds
+        self._disabled_until: float = 0.0
 
     async def is_available(self) -> bool:
-        if self._proxy_dead:
+        if time.monotonic() < self._disabled_until:
             return False
         if self._import_ok is None:
             try:
@@ -75,8 +76,8 @@ class EdgeTTSEngine(TTSEngine):
                 return ogg_path
             return None
         except Exception as exc:
-            logger.debug("TTS edge error: %s", exc)
-            self._proxy_dead = True  # до перезапуска больше не пробуем
+            logger.warning("TTS edge error: %s (cooldown %.0fс)", exc, self._cooldown_seconds)
+            self._disabled_until = time.monotonic() + self._cooldown_seconds
             return None
         finally:
             try:
@@ -84,6 +85,75 @@ class EdgeTTSEngine(TTSEngine):
             except OSError:
                 pass
             # При неудаче удаляем и ogg — иначе пустой/битый файл течёт на диск.
+            if not success:
+                try:
+                    os.unlink(ogg_path)
+                except OSError:
+                    pass
+
+
+# ═══════════════════════════════════════════════
+# RouterAI TTS (облачный fallback для VPS)
+# ═══════════════════════════════════════════════
+class RouterAITTSEngine(TTSEngine):
+    """Озвучка через OpenAI-совместимый /audio/speech RouterAI.
+
+    Работает с серверных IP, где edge-tts заблокирован Microsoft.
+    Использует тот же ключ/базовый URL, что и чат (актуальные — из AIClient).
+    """
+
+    name = "routerai"
+
+    def __init__(self, ai_client, model: str = "openai/tts-1", timeout: float = 30.0):
+        self._ai = ai_client
+        self._model = model
+        self._timeout = timeout
+
+    async def is_available(self) -> bool:
+        provider = getattr(self._ai, "_routerai", None)
+        return bool(provider and provider.configured)
+
+    async def synthesize(self, text: str, voice: str) -> str | None:
+        provider = self._ai._routerai
+        client = provider._client_instance()
+        if client is None:
+            return None
+        mp3_fd, mp3_path = tempfile.mkstemp(suffix=".mp3")
+        os.close(mp3_fd)
+        ogg_fd, ogg_path = tempfile.mkstemp(suffix=".ogg")
+        os.close(ogg_fd)
+        success = False
+        try:
+            # Голоса edge (en-US-...) не подходят OpenAI TTS — маппим на alloy.
+            api_voice = voice if voice in {"alloy", "echo", "fable", "onyx", "nova", "shimmer"} else "nova"
+            response = await asyncio.wait_for(
+                client.audio.speech.create(
+                    model=self._model,
+                    voice=api_voice,
+                    input=text,
+                    response_format="mp3",
+                ),
+                timeout=self._timeout,
+            )
+            data = response.content if hasattr(response, "content") else bytes(response)
+            with open(mp3_path, "wb") as f:
+                f.write(data)
+            if os.path.getsize(mp3_path) < 1000:
+                return None
+            ok = await to_ogg_opus(mp3_path, ogg_path)
+            if ok and os.path.exists(ogg_path) and os.path.getsize(ogg_path) > 1000:
+                logger.info("TTS routerai: ok (%d байт)", os.path.getsize(ogg_path))
+                success = True
+                return ogg_path
+            return None
+        except Exception as exc:
+            logger.warning("TTS routerai error: %s", exc)
+            return None
+        finally:
+            try:
+                os.unlink(mp3_path)
+            except OSError:
+                pass
             if not success:
                 try:
                     os.unlink(ogg_path)
@@ -203,7 +273,7 @@ class TTSService:
             logger.debug("TTS %s crashed: %s", engine.name, exc)
             return engine, None
 
-    async def synthesize(self, text: str, voice: str = "en-US-JennyNeural") -> str | None:
+    async def synthesize(self, text: str, voice: str = "en-US-AvaMultilingualNeural") -> str | None:
         text=(text or "").strip()
         if not text: return None
         text=re.sub(r"<[^>]+>","",text).replace("**","").replace("__","")[:600]
@@ -216,7 +286,7 @@ class TTSService:
         available=[]
         for engine in self._engines:
             if await engine.is_available(): available.append(engine)
-        for engine in sorted(available,key=lambda e: 0 if e.name=="pyttsx3" else 1):
+        for engine in sorted(available, key=lambda e: {"pyttsx3": 0, "edge": 1, "routerai": 2}.get(e.name, 3)):
             started=time.monotonic()
             _, result=await self._try_engine(engine,text,voice)
             logger.info("TTS %s: %.0fms",engine.name,(time.monotonic()-started)*1000)

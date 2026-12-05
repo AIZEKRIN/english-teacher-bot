@@ -30,6 +30,7 @@ from src.infrastructure.voice.stt_service import (
 from src.infrastructure.voice.tts_service import (
     EdgeTTSEngine,
     Pyttsx3Engine,
+    RouterAITTSEngine,
     TTSService,
 )
 
@@ -75,17 +76,20 @@ class AppProvider(Provider):
     # ---------- голосовые сервисы (APP) ----------
 
     @provide
-    def get_tts_service(self, settings: Settings) -> TTSService:
+    def get_tts_service(self, settings: Settings, ai_client: AIClient) -> TTSService:
         # Если TTS выключен через .env — пустой сервис (synthesize вернёт None)
         if not settings.tts_enabled:
             return TTSService(engines=[])
 
         engines = []
-        # edge-tts — только если явно включён (не работает через Tor)
+        # edge-tts — только если явно включён (не работает через Tor;
+        # с VPS-IP Microsoft может блокировать — тогда сработает RouterAI).
         if settings.tts_edge_enabled:
             engines.append(EdgeTTSEngine())
         # pyttsx3 — локальный, работает всегда на Windows
         engines.append(Pyttsx3Engine())
+        # RouterAI TTS — облачный fallback для VPS (тот же ключ, что и чат).
+        engines.append(RouterAITTSEngine(ai_client, model=settings.routerai_tts_model))
         return TTSService(engines=engines)
 
     @provide

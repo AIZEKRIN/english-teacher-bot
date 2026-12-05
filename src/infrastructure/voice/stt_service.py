@@ -62,14 +62,17 @@ class WhisperLocalEngine(STTEngine):
         try:
             def _run() -> str:
                 model = self._get_model()
-                segments, _ = model.transcribe(
+                segments, info = model.transcribe(
                     file_path,
                     beam_size=self._beam_size,
-                    language="en",
+                    language=None,  # автоопределение языка: русский, английский, любой
                     condition_on_previous_text=False,
                     vad_filter=self._vad_filter,
                 )
-                return " ".join(seg.text for seg in segments).strip()
+                text = " ".join(seg.text for seg in segments).strip()
+                if text:
+                    logger.info("STT local: язык=%s (p=%.2f)", getattr(info, "language", "?"), getattr(info, "language_probability", 0.0))
+                return text
 
             return await asyncio.to_thread(_run)
         except Exception as exc:

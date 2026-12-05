@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     routerai_base_url: str = Field(default="https://routerai.ru/api/v1", alias="ROUTERAI_BASE_URL")
     routerai_model: str = Field(default="openai/gpt-4o-mini", alias="ROUTERAI_MODEL")
     routerai_smart_model: str = Field(default="anthropic/claude-haiku-4.5", alias="ROUTERAI_SMART_MODEL")
+    routerai_tts_model: str = Field(default="openai/tts-1", alias="ROUTERAI_TTS_MODEL")
     gemini_api_key: str | None = Field(default=None, alias="GEMINI_API_KEY")
     gemini_model: str = Field(default="gemini-3.8-flash", alias="GEMINI_MODEL")
     gemini_base_url: str = Field(default="https://generativelanguage.googleapis.com/v1beta/openai/", alias="GEMINI_BASE_URL")
@@ -66,7 +67,7 @@ class Settings(BaseSettings):
 
     # Voice
     tts_enabled: bool = Field(default=True, alias="TTS_ENABLED")
-    tts_voice: str = Field(default="en-US-JennyNeural", alias="TTS_VOICE")
+    tts_voice: str = Field(default="en-US-AvaMultilingualNeural", alias="TTS_VOICE")
     tts_edge_enabled: bool = Field(default=True, alias="TTS_EDGE_ENABLED")
     stt_enabled: bool = Field(default=True, alias="STT_ENABLED")
     whisper_model: str = Field(default="base", alias="WHISPER_MODEL")
