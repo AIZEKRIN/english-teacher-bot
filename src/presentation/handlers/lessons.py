@@ -1,4 +1,5 @@
 import json
+from html import escape
 
 from aiogram import Router, F
 from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
@@ -7,6 +8,9 @@ from aiogram.fsm.state import State, StatesGroup
 from dishka.integrations.aiogram import FromDishka
 
 from src.application.services import LessonService, UserService, AssessmentService, AdaptiveLearningService
+from src.application.services.lesson_content_service import LessonContentService
+from src.application.services.lesson_ai import explain_mistake
+from src.infrastructure.ai.ai_client import AIClient
 
 router = Router(name="lessons")
 
@@ -73,8 +77,9 @@ async def show_lessons(
 async def show_lesson_detail(
     callback: CallbackQuery,
     lesson_service: FromDishka[LessonService],
+    content_service: FromDishka[LessonContentService],
 ) -> None:
-    """Показывает содержимое урока."""
+    """Показывает содержимое урока (AI-материал генерируется при первом открытии)."""
     lesson_id = int(callback.data.split(":")[1])
     lesson = await lesson_service.get_lesson(lesson_id)
 
@@ -82,22 +87,43 @@ async def show_lesson_detail(
         await callback.answer("❌ Урок не найден", show_alert=True)
         return
 
-    text = (
-        f"📖 <b>{lesson.title}</b>\n"
-        f"🏷 Уровень: {lesson.level}\n"
-        f"📂 Категория: {lesson.category}\n\n"
-        f"{lesson.content}"
-    )
+    await callback.answer()
+    # Первый просмотр: генерим полный материал (кэшируется в БД для всех).
+    if not lesson.full_content:
+        await callback.message.edit_text(
+            f"📖 <b>{escape(lesson.title)}</b>\n\n⏳ Готовлю подробный материал урока (~20 сек)...",
+            parse_mode="HTML",
+        )
+        try:
+            await content_service.ensure_content(lesson_id)
+            lesson = await lesson_service.get_lesson(lesson_id)
+        except Exception:
+            pass  # покажем короткий контент ниже
 
+    body = lesson.full_content or lesson.content
+    text = (
+        f"📖 <b>{escape(lesson.title)}</b>\n"
+        f"🏷 Уровень: {lesson.level}\n\n"
+        f"{escape(body)}"
+    )
+    # Telegram-лимит 4096: длинные уроки режем на части.
     keyboard = InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="📝 Пройти тест", callback_data=f"test:{lesson.id}")],
+            [InlineKeyboardButton(text="📝 Пройти тест (5 вопросов)", callback_data=f"test:{lesson.id}")],
             [InlineKeyboardButton(text="🔙 Назад к урокам", callback_data="back:lessons")],
         ]
     )
-
-    await callback.message.edit_text(text, reply_markup=keyboard, parse_mode="HTML")
-    await callback.answer()
+    if len(text) <= 4000:
+        await callback.message.edit_text(text, reply_markup=keyboard, parse_mode="HTML")
+    else:
+        await callback.message.edit_text(
+            f"📖 <b>{escape(lesson.title)}</b> — 🏷 {lesson.level}\n\nМатериал урока 👇",
+            parse_mode="HTML",
+        )
+        chunks = [body[i:i + 3800] for i in range(0, len(body), 3800)]
+        for chunk in chunks[:-1]:
+            await callback.message.answer(escape(chunk), parse_mode="HTML")
+        await callback.message.answer(escape(chunks[-1]), reply_markup=keyboard, parse_mode="HTML")
 
 
 @router.callback_query(F.data == "back:lessons")
@@ -125,11 +151,30 @@ async def start_test(
     callback: CallbackQuery,
     state: FSMContext,
     lesson_service: FromDishka[LessonService],
+    content_service: FromDishka[LessonContentService],
+    adaptive_service: FromDishka[AdaptiveLearningService],
 ) -> None:
-    """Начинает тест по уроку."""
+    """Начинает тест: 5 случайных вопросов из банка, сложность по mastery."""
     lesson_id = int(callback.data.split(":")[1])
-    tests = await lesson_service.get_tests(lesson_id)
 
+    # Банк мог ещё не сгенериться (юзер пропустил материал) — гарантируем.
+    try:
+        await content_service.ensure_content(lesson_id)
+    except Exception:
+        pass
+
+    mastery = None
+    try:
+        points = await adaptive_service.get_map(callback.from_user.id)
+        lesson = await lesson_service.get_lesson(lesson_id)
+        for p in points:
+            if lesson and p.title == lesson.title:
+                mastery = p.mastery
+                break
+    except Exception:
+        pass
+
+    tests = await content_service.pick_test_questions(lesson_id, mastery=mastery)
     if not tests:
         await callback.answer("😕 Для этого урока пока нет тестов", show_alert=True)
         return
@@ -176,6 +221,7 @@ async def process_answer(
     lesson_service: FromDishka[LessonService],
     user_service: FromDishka[UserService],
     adaptive_service: FromDishka[AdaptiveLearningService],
+    ai_client: FromDishka[AIClient],
 ) -> None:
     """Обрабатывает ответ на вопрос теста."""
     # Антидубль: в callback_data зашит номер вопроса. Повторный клик по
@@ -224,6 +270,22 @@ async def process_answer(
             explanation=getattr(test, "explanation", None),
             lesson_title=None,
         )
+        # AI-разбор ошибки на русском: почему неверно и какое правило работает.
+        try:
+            lesson = await lesson_service.get_lesson(test.lesson_id)
+            explanation = await explain_mistake(
+                ai_client,
+                topic=lesson.title if lesson else "английская грамматика",
+                level=lesson.level if lesson else "A2",
+                question=test.question,
+                user_answer=options[selected] if 0 <= selected < len(options) else str(selected),
+                correct_answer=options[correct],
+            )
+            await callback.message.answer(
+                f"🤖 <b>Разбор ошибки:</b>\n\n{escape(explanation)}", parse_mode="HTML"
+            )
+        except Exception:
+            pass  # разбор — бонус, не должен ломать тест
 
     current += 1
     await state.update_data(current=current, score=score)

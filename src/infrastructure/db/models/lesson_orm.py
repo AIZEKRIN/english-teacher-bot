@@ -18,6 +18,9 @@ class LessonORM(Base):
     topic: Mapped[str] = mapped_column(String(120), default="general", index=True)
     difficulty: Mapped[int] = mapped_column(default=1, index=True)
     order_num: Mapped[int] = mapped_column(default=0)
+    # AI-сгенерированный полный материал урока (кэш; генерится один раз).
+    full_content: Mapped[str | None] = mapped_column(Text, nullable=True)
+    content_generated_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     def __repr__(self) -> str:

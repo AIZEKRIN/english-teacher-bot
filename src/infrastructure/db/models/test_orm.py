@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import func, ForeignKey, JSON
+from sqlalchemy import func, ForeignKey, JSON, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.infrastructure.db.base import Base
@@ -16,6 +16,7 @@ class TestORM(Base):
     correct: Mapped[int]
     explanation: Mapped[str | None]
     difficulty: Mapped[int] = mapped_column(default=1)
+    source: Mapped[str] = mapped_column(String(20), default="seed", server_default="seed")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     def __repr__(self) -> str:
