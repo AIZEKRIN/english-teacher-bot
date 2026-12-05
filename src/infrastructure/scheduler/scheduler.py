@@ -266,6 +266,23 @@ async def finish_tournaments(bot: Bot, session_factory) -> None:
         results = await TournamentService(uow).finish_expired()
 
     for r in results:
+        # Призы Лиги Чемпионов: победителю Premium-дни, топ-3 — скидка.
+        try:
+            from src.application.services.champions_league_service import ChampionsLeagueService
+
+            async with session_factory() as session:
+                rewards = await ChampionsLeagueService(UnitOfWork(session)).grant_champion_rewards(r)
+            if rewards["winner_premium_days"] and r["winner_id"]:
+                try:
+                    await bot.send_message(
+                        r["winner_id"],
+                        f"👑 <b>Бонус Лиги Чемпионов:</b> +{rewards['winner_premium_days']} дней Premium бесплатно!",
+                        parse_mode="HTML",
+                    )
+                except Exception:
+                    pass
+        except Exception:
+            logger.exception("LEAGUE: не удалось выдать призы")
         winner_id = r["winner_id"]
         if winner_id:
             async with session_factory() as session:

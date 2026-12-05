@@ -180,6 +180,19 @@ async def answer_assessment(callback: CallbackQuery, state: FSMContext, assessme
             parse_mode="HTML",
         )
         await callback.message.answer("Готово. Погнали учиться 🚀", reply_markup=main_menu())
+        # Онбординг: тест пройден → открываем игры, ведём к первому уроку.
+        try:
+            from src.application.services import onboarding_service as ob
+            uow = assessment_service._uow
+            await ob.set_stage(uow, callback.from_user.id, ob.STAGE_TESTED)
+            await callback.message.answer(
+                "🎮 <b>Открыты игры!</b> Дуэли, квиз, песни и Escape Room уже в меню.\n\n"
+                "📚 Твой первый шаг — урок под твой уровень. Нажми «📚 Уроки»!",
+                reply_markup=main_menu(ob.STAGE_TESTED),
+                parse_mode="HTML",
+            )
+        except Exception:
+            pass
         return
 
     await state.update_data(answers=answers, current=current, difficulty=difficulty)

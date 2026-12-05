@@ -345,3 +345,19 @@ async def _finish_test(
         parse_mode="HTML",
     )
     await state.clear()
+    # Онбординг: первый урок → полное меню + поздравление.
+    try:
+        from src.application.services import onboarding_service as ob
+        uow = user_service._uow
+        stage = await ob.get_stage(uow, user_id)
+        if stage in (ob.STAGE_NEW, ob.STAGE_DEMO, ob.STAGE_TESTED):
+            await ob.set_stage(uow, user_id, ob.STAGE_GRADUATE)
+            await message.answer(
+                "🎓 <b>Первый урок пройден — ты в игре!</b>\n\n"
+                "✨ Открыты ВСЕ возможности: турниры, Knowledge Map, Лига Чемпионов.\n"
+                "Загляни в «📅 План дня» — там твоя программа на сегодня!",
+                reply_markup=__import__("src.presentation.keyboards", fromlist=["main_menu"]).main_menu(ob.STAGE_GRADUATE),
+                parse_mode="HTML",
+            )
+    except Exception:
+        pass

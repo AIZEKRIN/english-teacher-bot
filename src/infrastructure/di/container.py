@@ -20,6 +20,7 @@ from src.application.services.vocabulary_service import VocabularyService
 from src.application.services.progress_service import ProgressService
 from src.application.services.lesson_content_service import LessonContentService
 from src.application.services.engagement_service import EngagementService
+from src.application.services.champions_league_service import ChampionsLeagueService
 from src.application.unit_of_work import UnitOfWork
 from src.infrastructure.ai.ai_client import AIClient
 from src.infrastructure.config.settings import Settings
@@ -135,6 +136,10 @@ class AppProvider(Provider):
     @provide(scope=Scope.REQUEST)
     def get_engagement_service(self, uow: UnitOfWork) -> EngagementService:
         return EngagementService(uow)
+
+    @provide(scope=Scope.REQUEST)
+    def get_champions_league_service(self, uow: UnitOfWork) -> ChampionsLeagueService:
+        return ChampionsLeagueService(uow)
 
     @provide(scope=Scope.REQUEST)
     def get_vocabulary_service(self, uow: UnitOfWork) -> VocabularyService:

@@ -7,6 +7,7 @@ from aiogram.filters import Command, CommandStart
 from dishka.integrations.aiogram import FromDishka
 
 from src.application.services import UserService, AssessmentService
+from src.application.services import onboarding_service as ob
 from src.application.services.engagement_service import EngagementService, TRIAL_DAYS
 from src.presentation.keyboards import main_menu
 from src.presentation.handlers.assessment import offer_assessment
@@ -58,10 +59,31 @@ async def cmd_start(
             bonus_line += f"\n💎 Тебе открыт <b>Premium на {TRIAL_DAYS} дня</b> бесплатно — 500 AI-запросов/день!"
     except Exception:
         logger.exception("TRIAL: не удалось выдать триал")
+
+    uow = user_service._uow
+    stage = await ob.get_stage(uow, message.from_user.id)
+
+    # Новичок: хук + одна кнопка вместо стены меню (первый вау за 60 сек).
+    if stage == ob.STAGE_NEW and profile is None:
+        from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🚀 Попробовать прямо сейчас (60 сек)", callback_data="ob:demo")],
+            [InlineKeyboardButton(text="Я уже умею, к меню →", callback_data="ob:full")],
+        ])
+        await message.answer(
+            f"👋 Привет, <b>{name}</b>!\n\n"
+            "Я — репетитор с ИИ: <b>слышу твою речь</b>, проверяю произношение "
+            "и объясняю ошибки на русском.\n\n"
+            f"За 60 секунд покажу, что умею.{bonus_line}",
+            reply_markup=kb,
+            parse_mode="HTML",
+        )
+        return
+
     await message.answer(
-        f"👋 Привет, <b>{name}</b>!\n\n"
-        f"Я — твой помощник в изучении английского.{bonus_line}",
-        reply_markup=main_menu(),
+        f"👋 Привет, <b>{name}</b>!{bonus_line}",
+        reply_markup=main_menu(stage),
         parse_mode="HTML",
     )
     if profile is None:

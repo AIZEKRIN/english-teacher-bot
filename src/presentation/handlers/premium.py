@@ -10,6 +10,7 @@ from aiogram.types import LabeledPrice, Message, PreCheckoutQuery
 from dishka.integrations.aiogram import FromDishka
 
 from src.application.services.premium_service import PremiumService
+from src.application.services.champions_league_service import ChampionsLeagueService
 from src.infrastructure.config.settings import Settings
 from src.presentation.keyboards import main_menu
 
@@ -26,19 +27,26 @@ async def premium_offer(
     message: Message,
     premium_service: FromDishka[PremiumService],
     settings: FromDishka[Settings],
+    league: FromDishka[ChampionsLeagueService],
 ) -> None:
     """Показывает актуальную цену (из БД) и отправляет инвойс в звёздах."""
     price = await premium_service.get_price()
     days = settings.premium_days
     active = await premium_service.is_active(message.from_user.id)
     note = "\n\n💎 У тебя уже есть Premium — покупка <b>продлит</b> срок." if active else ""
+    # Скидка чемпионам (топ-3 недели): 30% на 7 дней после турнира.
+    discount_note = ""
+    if await league.has_discount(message.from_user.id):
+        discounted = max(1, int(price * 0.7))
+        discount_note = f"\n👑 <b>Скидка чемпиона −30%:</b> {discounted} ⭐ вместо {price}!"
+        price = discounted
 
     await message.answer(
         "⭐ <b>Premium-подписка</b>\n\n"
         f"🤖 AI-чат: <b>{settings.ai_premium_daily_requests}</b> запросов в день "
         f"(вместо {settings.ai_free_daily_requests})\n"
         f"📅 Срок: <b>{days} дней</b>\n"
-        f"💰 Цена: <b>{price} ⭐</b>{note}",
+        f"💰 Цена: <b>{price} ⭐</b>{discount_note}{note}",
         parse_mode="HTML",
     )
     # payload связывает инвойс с пользователем; уникальность — в payments.

@@ -9,9 +9,26 @@ from aiogram.types import (
 # ═══════════════════════════════════════════════
 # ГЛАВНОЕ МЕНЮ
 # ═══════════════════════════════════════════════
-def main_menu() -> ReplyKeyboardMarkup:
-    return ReplyKeyboardMarkup(
-        keyboard=[
+def main_menu(stage: str = "graduate") -> ReplyKeyboardMarkup:
+    """Прогрессивное меню: новичок видит 6 кнопок, полный набор — после онбординга."""
+    if stage in ("new", "demo_done"):
+        rows = [
+            [KeyboardButton(text="📚 Уроки"), KeyboardButton(text="🎙 Произношение")],
+            [KeyboardButton(text="🤖 AI-чат"), KeyboardButton(text="🧠 Словарь")],
+            [KeyboardButton(text="📅 План дня"), KeyboardButton(text="👤 Профиль")],
+            [KeyboardButton(text="✨ Все возможности")],
+        ]
+    elif stage in ("tested", "lesson_done"):
+        rows = [
+            [KeyboardButton(text="📚 Уроки"), KeyboardButton(text="🧠 Словарь")],
+            [KeyboardButton(text="🤖 AI-чат"), KeyboardButton(text="🎙 Произношение")],
+            [KeyboardButton(text="🎯 Дуэли"), KeyboardButton(text="🧩 Грамматика-квиз")],
+            [KeyboardButton(text="🎵 Песни"), KeyboardButton(text="🗝️ Escape Room")],
+            [KeyboardButton(text="📅 План дня"), KeyboardButton(text="👤 Профиль")],
+            [KeyboardButton(text="✨ Все возможности")],
+        ]
+    else:
+        rows = [
             [KeyboardButton(text="📚 Уроки"), KeyboardButton(text="🧠 Словарь")],
             [KeyboardButton(text="🤖 AI-чат"), KeyboardButton(text="🎯 Дуэли")],
             [KeyboardButton(text="🗝️ Escape Room"), KeyboardButton(text="🧩 Грамматика-квиз")],
@@ -20,9 +37,9 @@ def main_menu() -> ReplyKeyboardMarkup:
             [KeyboardButton(text="🧠 Knowledge Map"), KeyboardButton(text="📊 Прогресс")],
             [KeyboardButton(text="🏆 Топ"), KeyboardButton(text="⭐ Купить Premium")],
             [KeyboardButton(text="🎙 Произношение"), KeyboardButton(text="📅 План дня")],
-        ],
-        resize_keyboard=True,
-    )
+            [KeyboardButton(text="👑 Лига Чемпионов")],
+        ]
+    return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
 
 
 # ═══════════════════════════════════════════════

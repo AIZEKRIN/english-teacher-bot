@@ -81,6 +81,8 @@ class TournamentService:
                     winner_id = int(leaders[0].user_id)
                     winner_score = int(leaders[0].score or 0)
                 participants = await self._uow.tournaments.get_participant_ids(t.id)
+                top3_rows = await self._uow.tournaments.get_leaderboard(t.id, limit=3)
+                top3_ids = [int(r.user_id) for r in top3_rows if (r.score or 0) > 0]
                 await self._uow.tournaments.mark_finished(t.id)
                 results.append({
                     "tournament_id": t.id,
@@ -90,5 +92,6 @@ class TournamentService:
                     "reward_xp": t.reward_xp or 200,
                     "reward_badge": getattr(t, "reward_badge", None) or "tournament_winner",
                     "participants": participants,
+                    "top3_ids": top3_ids,
                 })
         return results
