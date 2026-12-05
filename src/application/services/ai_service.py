@@ -22,6 +22,18 @@ class AIService:
     async def _check_quota(self, user_id: int) -> None:
         if self._uow is None or self._settings is None:
             return
+        # Kill-switch: дневной бюджет ИИ (₽). Админов не ограничиваем.
+        budget = getattr(self._settings, "ai_daily_budget_rub", 0.0)
+        if budget > 0 and user_id not in self._settings.admin_ids:
+            from datetime import UTC, datetime
+
+            now = datetime.now(UTC)
+            today_start = datetime(now.year, now.month, now.day, tzinfo=UTC)
+            totals = await self._uow.ai_usage.totals_since(today_start)
+            if totals["cost_rub"] >= budget:
+                raise RuntimeError(
+                    "Дневной лимит расходов на ИИ достигнут. Попробуй завтра 🙏"
+                )
         async with self._uow:
             row = await self._uow.ai_usage.get_today(user_id)
             used = row.requests if row else 0

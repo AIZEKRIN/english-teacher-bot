@@ -19,6 +19,12 @@ if [ "$prev_commit" = "$new_commit" ]; then
 fi
 
 echo "$LOG_TAG updating $prev_commit -> $new_commit"
+
+# Бэкап базы ПЕРЕД обновлением — данные защищены при любом деплое.
+if [ -f backup.sh ]; then
+    bash backup.sh || echo "$LOG_TAG backup failed (continuing update)"
+fi
+
 git reset --hard origin/main --quiet
 
 if ! docker compose up -d --build; then

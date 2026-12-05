@@ -86,6 +86,9 @@ class Settings(BaseSettings):
     premium_price_stars: int = Field(default=500, alias="PREMIUM_PRICE_STARS")
     premium_days: int = Field(default=30, alias="PREMIUM_DAYS")
 
+    # Kill-switch расходов: дневной бюджет ИИ в рублях (0 = без лимита).
+    ai_daily_budget_rub: float = Field(default=0.0, alias="AI_DAILY_BUDGET_RUB")
+
     # Production
     health_host: str = Field(default="0.0.0.0", alias="HEALTH_HOST")
     health_port: int = Field(default=8080, alias="HEALTH_PORT")

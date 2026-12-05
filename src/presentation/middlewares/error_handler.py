@@ -1,16 +1,22 @@
-"""Глобальный перехват ошибок с полным логированием traceback."""
+"""Глобальный перехват ошибок с полным логированием traceback + алерты админам."""
 import logging
+from html import escape
 from typing import Any, Awaitable, Callable
 
 from aiogram import BaseMiddleware
 from aiogram.types import TelegramObject, Message, CallbackQuery
+
+from src.infrastructure.alerts import notify_admins
 
 logger = logging.getLogger(__name__)
 
 
 class GlobalErrorMiddleware(BaseMiddleware):
     """Ловит необработанные исключения: пишет traceback в лог,
-    пользователю отправляет вежливое сообщение."""
+    пользователю отправляет вежливое сообщение, админам — алерт (троттлинг 10 мин)."""
+
+    def __init__(self, admin_ids: list[int] | None = None) -> None:
+        self._admin_ids = admin_ids or []
 
     async def __call__(
         self,
@@ -20,9 +26,21 @@ class GlobalErrorMiddleware(BaseMiddleware):
     ) -> Any:
         try:
             return await handler(event, data)
-        except Exception:
+        except Exception as exc:
             # Полный traceback в консоль — теперь ошибки не прячутся
             logger.exception("❌ Необработанная ошибка при обработке события")
+
+            # Алерт владельцу (не блокирует обработку, троттлинг внутри).
+            if self._admin_ids:
+                bot = data.get("bot")
+                if bot is not None:
+                    user = getattr(event, "from_user", None)
+                    uid = user.id if user else "?"
+                    await notify_admins(
+                        bot, self._admin_ids, "handler_error",
+                        f"Ошибка хендлера (user <code>{uid}</code>):\n"
+                        f"<code>{escape(type(exc).__name__)}: {escape(str(exc)[:300])}</code>",
+                    )
 
             if isinstance(event, Message):
                 try:

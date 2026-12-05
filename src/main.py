@@ -154,14 +154,19 @@ async def main() -> None:
         except Exception:
             logger.exception("Не удалось установить команды для администратора %s", admin_id)
 
-    dp = Dispatcher()
+    # Персистентный FSM: состояния игр переживают рестарты и автодеплои.
+    from src.infrastructure.fsm_storage import SQLiteStorage
+
+    fsm_storage = SQLiteStorage(engine)
+    await fsm_storage.init()
+    dp = Dispatcher(storage=fsm_storage)
 
     # ВАЖНО: в aiogram первый зарегистрированный middleware — внешний.
     # NetworkRetry должен стоять СНАРУЖИ GlobalError, иначе глобальный
     # обработчик проглотит TelegramNetworkError до ретраев.
     dp.update.middleware(LoggingMiddleware())
     dp.update.middleware(NetworkRetryMiddleware())
-    dp.update.middleware(GlobalErrorMiddleware())
+    dp.update.middleware(GlobalErrorMiddleware(admin_ids=settings.admin_ids))
     dp.update.middleware(RateLimitMiddleware(
         limit_per_minute=settings.rate_limit_per_minute,
         admin_ids=settings.admin_ids,
