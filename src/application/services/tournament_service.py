@@ -63,3 +63,32 @@ class TournamentService:
         """Начисляет очки в активный турнир (вызывается при award_xp)."""
         async with self._uow:
             return await self._uow.tournaments.add_score_to_active(user_id, score)
+
+    async def finish_expired(self) -> list[dict]:
+        """Завершает истёкшие турниры: победитель + приз. Возвращает итоги.
+
+        Идемпотентно: статус finished ставится в той же транзакции,
+        повторный вызов не выдаст приз дважды.
+        """
+        results = []
+        async with self._uow:
+            expired = await self._uow.tournaments.get_expired_active()
+            for t in expired:
+                leaders = await self._uow.tournaments.get_leaderboard(t.id, limit=1)
+                winner_id = None
+                winner_score = 0
+                if leaders and (leaders[0].score or 0) > 0:
+                    winner_id = int(leaders[0].user_id)
+                    winner_score = int(leaders[0].score or 0)
+                participants = await self._uow.tournaments.get_participant_ids(t.id)
+                await self._uow.tournaments.mark_finished(t.id)
+                results.append({
+                    "tournament_id": t.id,
+                    "name": t.name,
+                    "winner_id": winner_id,
+                    "winner_score": winner_score,
+                    "reward_xp": t.reward_xp or 200,
+                    "reward_badge": getattr(t, "reward_badge", None) or "tournament_winner",
+                    "participants": participants,
+                })
+        return results

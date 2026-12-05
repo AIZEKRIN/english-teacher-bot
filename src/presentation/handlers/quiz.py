@@ -154,15 +154,23 @@ async def quiz_answer(callback: CallbackQuery, state: FSMContext, user_service: 
 
 async def _finish(callback: CallbackQuery, answers: list, state: FSMContext, user_service: UserService):
     await state.clear()
+    from src.application.services import antifarm_service
+
     xp = 20  # честная награда: столько же обещает подсказка в профиле (_xp_tip)
-    await user_service.award_xp(callback.from_user.id, xp)
+    uow = user_service._uow
+    if await antifarm_service.can_award(uow, callback.from_user.id, "quiz"):
+        await user_service.award_xp(callback.from_user.id, xp)
+        await antifarm_service.mark_awarded(uow, callback.from_user.id, "quiz")
+        xp_line = f"⭐ +{xp} XP"
+    else:
+        xp_line = "⏳ XP за квиз уже получен сегодня — играй для удовольствия! Награда обновится через несколько часов."
     result_type = Counter(answers).most_common(1)[0][0]
     result = RESULTS.get(result_type, RESULTS["present_simple"])
 
     await callback.message.answer(
         f"🎉 <b>Результат готов!</b>\n\n"
         f"{result['emoji']} <b>Ты — {result['name']}!</b>\n\n"
-        f"{result['desc']}\n\n⭐ +{xp} XP",
+        f"{result['desc']}\n\n{xp_line}",
         reply_markup=main_menu(),
         parse_mode="HTML",
     )

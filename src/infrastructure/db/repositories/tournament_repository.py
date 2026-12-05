@@ -55,6 +55,43 @@ class TournamentRepository:
         await self._session.refresh(tournament)
         return tournament
 
+    async def get_expired_active(self) -> list[TournamentORM]:
+        """Турниры со статусом active, у которых истёк срок (для завершения)."""
+        now = datetime.now(UTC)
+        result = await self._session.execute(
+            select(TournamentORM).where(
+                TournamentORM.status == "active",
+                TournamentORM.end_date < now.replace(tzinfo=None),
+            )
+        )
+        expired = list(result.scalars().all())
+        # Совместимость с aware-датами (PostgreSQL).
+        result2 = await self._session.execute(
+            select(TournamentORM).where(
+                TournamentORM.status == "active",
+                TournamentORM.end_date < now,
+            )
+        )
+        for t in result2.scalars().all():
+            if t not in expired:
+                expired.append(t)
+        return expired
+
+    async def mark_finished(self, tournament_id: int) -> None:
+        await self._session.execute(
+            update(TournamentORM)
+            .where(TournamentORM.id == tournament_id)
+            .values(status="finished")
+        )
+
+    async def get_participant_ids(self, tournament_id: int) -> list[int]:
+        result = await self._session.execute(
+            select(TournamentParticipantORM.user_id).where(
+                TournamentParticipantORM.tournament_id == tournament_id
+            )
+        )
+        return [int(r[0]) for r in result.all()]
+
     # ---------- участники ----------
 
     async def join(self, tournament_id: int, user_id: int) -> bool:

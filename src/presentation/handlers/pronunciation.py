@@ -130,6 +130,14 @@ async def pronunciation_check(
     if xp > 0:
         await user_service.award_xp(message.from_user.id, xp)
         lines.append(f"\n⭐ +{xp} XP")
+    # Speaking-mastery в Knowledge Map: оценка >=7 считается успешной попыткой.
+    try:
+        from src.application.services.adaptive_learning_service import AdaptiveLearningService
+        await AdaptiveLearningService(user_service._uow).record_skill_answer(
+            message.from_user.id, "speaking", result.score >= 7
+        )
+    except Exception:
+        pass
     # Квест дня «потренируй произношение».
     try:
         from src.application.services.engagement_service import EngagementService

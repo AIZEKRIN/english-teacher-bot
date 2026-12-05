@@ -186,12 +186,20 @@ async def answer(message: Message, state: FSMContext, user_service: FromDishka[U
     num += 1
     if num >= len(puzzles):
         await state.clear()
-        await user_service.award_xp(message.from_user.id, 100)
+        from src.application.services import antifarm_service
+
+        uow = user_service._uow
+        if await antifarm_service.can_award(uow, message.from_user.id, "escape"):
+            await user_service.award_xp(message.from_user.id, 100)
+            xp_line = "\n\n⭐ +100 XP"
+        else:
+            xp_line = "\n\n⏳ XP за побег уже получен — следующая награда через несколько часов."
+        await antifarm_service.mark_awarded(uow, message.from_user.id, "escape")
         await user_service.unlock_achievement(message.from_user.id, "escape_room")
         await message.answer(
             "🎉 <b>ПОБЕГ УДАЛСЯ!</b>\n\n"
             "Последний замок щёлкнул, дверь распахнулась. "
-            "Ты свободен, грамматический гений! 🗝️✨",
+            "Ты свободен, грамматический гений! 🗝️✨" + xp_line,
             reply_markup=main_menu(),
             parse_mode="HTML",
         )

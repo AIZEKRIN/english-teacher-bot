@@ -2,7 +2,7 @@
 (ежедневно 19:00) и еженедельный отчёт (вс 20:00, МСК)."""
 import asyncio
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramRetryAfter
@@ -256,6 +256,92 @@ async def send_reactivation(bot: Bot, session_factory) -> None:
     logger.info("SCHED: реактивация отправлена %d пользователям", sent)
 
 
+async def finish_tournaments(bot: Bot, session_factory) -> None:
+    """Каждый час: завершает истёкшие турниры, выдаёт приз победителю, объявляет итоги."""
+    from src.application.services.tournament_service import TournamentService
+    from src.application.services.user_service import UserService
+
+    async with session_factory() as session:
+        uow = UnitOfWork(session)
+        results = await TournamentService(uow).finish_expired()
+
+    for r in results:
+        winner_id = r["winner_id"]
+        if winner_id:
+            async with session_factory() as session:
+                users = UserService(UnitOfWork(session))
+                await users.award_xp(winner_id, r["reward_xp"])
+                await users.unlock_achievement(winner_id, r["reward_badge"])
+            try:
+                await bot.send_message(
+                    winner_id,
+                    f"🏆 <b>Ты победил в турнире «{r['name']}»!</b>\n\n"
+                    f"Результат: {r['winner_score']} XP за неделю.\n"
+                    f"🎁 Приз: <b>+{r['reward_xp']} XP</b> и достижение! 🎖",
+                    parse_mode="HTML",
+                )
+            except Exception as e:
+                logger.warning("SCHED: приз-уведомление не доставлено %d: %s", winner_id, e)
+        # Объявление остальным участникам.
+        for uid in r["participants"]:
+            if uid == winner_id:
+                continue
+            text = (
+                f"🏁 Турнир «{r['name']}» завершён!\n\n"
+                + (f"🥇 Победитель набрал {r['winner_score']} XP и получил +{r['reward_xp']} XP.\n" if winner_id else "В этот раз без победителя.\n")
+                + "Новый турнир уже начался — участвуй! 🏆"
+            )
+            try:
+                await _send_throttled(bot, uid, text, parse_mode="HTML")
+            except Exception as e:
+                logger.warning("SCHED: итог турнира не доставлен %d: %s", uid, e)
+    if results:
+        logger.info("SCHED: завершено турниров: %d", len(results))
+
+
+async def notify_premium_expiring(bot: Bot, session_factory) -> None:
+    """Ежедневно 10:00: предупреждает об истечении Premium за ~24 часа."""
+    from sqlalchemy import select
+
+    from src.infrastructure.db.models.user_orm import UserORM
+
+    now = datetime.now(UTC)
+    soon = now + timedelta(hours=26)
+    async with session_factory() as session:
+        uow = UnitOfWork(session)
+        result = await session.execute(
+            select(UserORM).where(UserORM.is_premium.is_(True))
+        )
+        users = list(result.scalars().all())
+        sent = 0
+        for user in users:
+            until = user.premium_until
+            if until is None:
+                continue
+            if until.tzinfo is None:
+                until = until.replace(tzinfo=UTC)
+            if not (now < until <= soon):
+                continue
+            key = f"premium_expiry_notified_{user.user_id}_{until.date().isoformat()}"
+            if await uow.app_settings.get(key):
+                continue
+            text = (
+                "💎 <b>Твой Premium заканчивается завтра!</b>\n\n"
+                "Продли сейчас, чтобы сохранить 500 AI-запросов/день "
+                "и не потерять темп обучения.\n\n"
+                "Нажми «⭐ Купить Premium» в главном меню."
+            )
+            try:
+                await _send_throttled(bot, user.user_id, text, parse_mode="HTML")
+                sent += 1
+                async with uow:
+                    await uow.app_settings.set(key, "1")
+            except Exception as e:
+                logger.warning("SCHED: premium-expiry не доставлено %d: %s", user.user_id, e)
+    if sent:
+        logger.info("SCHED: уведомлений об истечении Premium: %d", sent)
+
+
 def _plural_words(n: int) -> str:
     """Русская плюрализация: 1 слово / 2 слова / 5 слов."""
     if n % 10 == 1 and n % 100 != 11:
@@ -367,6 +453,27 @@ def create_scheduler(bot: Bot, session_factory) -> AsyncIOScheduler:
         replace_existing=True,
         max_instances=1,
         coalesce=True,
+    )
+    scheduler.add_job(
+        finish_tournaments,
+        "interval",
+        hours=1,
+        args=[bot, session_factory],
+        id="tournament_finish",
+        name="Завершение турниров + призы",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    scheduler.add_job(
+        notify_premium_expiring,
+        "cron",
+        hour=10,
+        minute=0,
+        args=[bot, session_factory],
+        id="premium_expiry",
+        name="Premium истекает — уведомление 10:00",
+        replace_existing=True,
     )
     scheduler.add_job(
         send_weekly_reports,
