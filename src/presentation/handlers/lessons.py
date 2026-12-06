@@ -180,12 +180,25 @@ async def start_test(
         return
 
     await state.set_state(TestFSM.taking_test)
+    # В FSM кладём plain-dict снапшоты: ORM-объекты после JSON-сериализации
+    # персистентного хранилища становятся строками ('str' has no 'options').
+    tests_data = [
+        {
+            "id": t.id,
+            "lesson_id": t.lesson_id,
+            "question": t.question,
+            "options": _parse_options(t.options),
+            "correct": t.correct,
+            "explanation": getattr(t, "explanation", None),
+        }
+        for t in tests
+    ]
     await state.update_data(
         lesson_id=lesson_id,
-        tests=tests,
+        tests=tests_data,
         current=0,
         score=0,
-        total=len(tests),
+        total=len(tests_data),
     )
     await callback.answer("📝 Тест начался!")
     await _send_question(callback.message, state)
@@ -198,11 +211,11 @@ async def _send_question(message: Message, state: FSMContext) -> None:
     total = data["total"]
 
     test = tests[current]
-    options = _parse_options(test.options)
+    options = _parse_options(test["options"])
 
     text = (
         f"📝 <b>Вопрос {current + 1}/{total}</b>\n\n"
-        f"{test.question}"
+        f"{test['question']}"
     )
 
     buttons = [
@@ -243,11 +256,11 @@ async def process_answer(
         return
 
     test = tests[current]
-    options = _parse_options(test.options)
-    correct = test.correct
+    options = _parse_options(test["options"])
+    correct = test["correct"]
 
     is_correct = (selected == correct)
-    await adaptive_service.record_answer(callback.from_user.id, test.lesson_id, is_correct)
+    await adaptive_service.record_answer(callback.from_user.id, test["lesson_id"], is_correct)
     if is_correct:
         score += 1
 
@@ -255,8 +268,8 @@ async def process_answer(
         f"{'✅ <b>Верно!</b>' if is_correct else '❌ <b>Неправильно</b>'}\n"
         f"Правильный ответ: <b>{options[correct]}</b>"
     )
-    if getattr(test, "explanation", None):
-        result_text += f"\n\n💡 {test.explanation}"
+    if test.get("explanation"):
+        result_text += f"\n\n💡 {test['explanation']}"
 
     await callback.message.edit_text(result_text, parse_mode="HTML")
     await callback.answer()
@@ -264,20 +277,20 @@ async def process_answer(
     if not is_correct:
         await user_service.record_mistake(
             user_id=callback.from_user.id,
-            question=test.question,
+            question=test["question"],
             user_answer=options[selected] if 0 <= selected < len(options) else str(selected),
             correct_answer=options[correct],
-            explanation=getattr(test, "explanation", None),
+            explanation=test.get("explanation"),
             lesson_title=None,
         )
         # AI-разбор ошибки на русском: почему неверно и какое правило работает.
         try:
-            lesson = await lesson_service.get_lesson(test.lesson_id)
+            lesson = await lesson_service.get_lesson(test["lesson_id"])
             explanation = await explain_mistake(
                 ai_client,
                 topic=lesson.title if lesson else "английская грамматика",
                 level=lesson.level if lesson else "A2",
-                question=test.question,
+                question=test["question"],
                 user_answer=options[selected] if 0 <= selected < len(options) else str(selected),
                 correct_answer=options[correct],
             )
