@@ -32,7 +32,9 @@ LESSON_PROMPT = """Ты — методист курса английского �
 
 Требования к questions: РОВНО 10 вопросов, варианты ответа на английском,
 ровно 4 варианта, correct — индекс верного (0-3), explanation на русском (почему верно),
-difficulty: 3 лёгких (1), 4 средних (2), 3 сложных (3). Вопросы разные по формулировкам."""
+difficulty: 3 лёгких (1), 4 средних (2), 3 сложных (3). Вопросы разные по формулировкам.
+ВАЖНО: правильный ответ должен стоять на СЛУЧАЙНОЙ позиции — равномерно распределяй
+correct между 0, 1, 2 и 3. НЕ ставь правильный ответ всегда первым!"""
 
 EXPLAIN_PROMPT = """Ученик изучает тему «{topic}» (уровень {level}) и ошибся в упражнении.
 
@@ -49,6 +51,20 @@ def _extract_json(text: str) -> dict:
     if start == -1 or end <= start:
         raise ValueError("JSON not found in AI response")
     return json.loads(text[start:end])
+
+
+def _shuffle_options(q: dict) -> dict:
+    """Перемешивает варианты ответа, сохраняя индекс правильного.
+
+    Страховка от AI-паттерна «правильный всегда первый»: даже если модель
+    проигнорировала инструкцию, позиции рандомизируются на нашей стороне.
+    """
+    import random
+
+    options = list(q["options"])
+    correct_text = options[q["correct"]]
+    random.shuffle(options)
+    return {**q, "options": options, "correct": options.index(correct_text)}
 
 
 def validate_lesson_payload(data: dict) -> dict[str, Any]:
@@ -72,13 +88,13 @@ def validate_lesson_payload(data: dict) -> dict[str, Any]:
             raise ValueError("invalid question item")
         difficulty = q.get("difficulty", 2)
         difficulty = difficulty if difficulty in (1, 2, 3) else 2
-        validated.append({
+        validated.append(_shuffle_options({
             "question": q["question"].strip(),
             "options": [str(o) for o in opts],
             "correct": correct,
             "explanation": str(q.get("explanation") or "").strip() or None,
             "difficulty": difficulty,
-        })
+        }))
     return {"content": content.strip(), "questions": validated}
 
 

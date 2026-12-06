@@ -1,4 +1,4 @@
-"""Тесты Волны 2: генерация уроков, кэш, банк вопросов, адаптивный подбор."""
+"""РўРµСЃС‚С‹ Р’РѕР»РЅС‹ 2: РіРµРЅРµСЂР°С†РёСЏ СѓСЂРѕРєРѕРІ, РєСЌС€, Р±Р°РЅРє РІРѕРїСЂРѕСЃРѕРІ, Р°РґР°РїС‚РёРІРЅС‹Р№ РїРѕРґР±РѕСЂ."""
 import json
 
 import pytest
@@ -13,10 +13,10 @@ pytestmark = pytest.mark.asyncio
 
 def _payload(n_questions=10):
     return {
-        "content": "📌 Правило\n" + ("Reported speech explanation. " * 30),
+        "content": "рџ“Њ РџСЂР°РІРёР»Рѕ\n" + ("Reported speech explanation. " * 30),
         "questions": [
             {"question": f"Q{i}?", "options": ["a", "b", "c", "d"], "correct": i % 4,
-             "explanation": "потому что", "difficulty": (i % 3) + 1}
+             "explanation": "РїРѕС‚РѕРјСѓ С‡С‚Рѕ", "difficulty": (i % 3) + 1}
             for i in range(n_questions)
         ],
     }
@@ -46,7 +46,7 @@ async def _make_lesson(uow) -> int:
 def test_validate_payload_ok():
     data = validate_lesson_payload(_payload())
     assert len(data["questions"]) == 10
-    assert data["content"].startswith("📌")
+    assert data["content"].startswith("рџ“Њ")
 
 
 def test_validate_rejects_short_content():
@@ -63,8 +63,28 @@ def test_validate_rejects_bad_question():
         validate_lesson_payload(p)
 
 
+def test_shuffle_preserves_correct_answer():
+    from src.application.services.lesson_ai import _shuffle_options
+
+    q = {"options": ["right", "w1", "w2", "w3"], "correct": 0}
+    seen_positions = set()
+    for _ in range(30):
+        s = _shuffle_options(q)
+        assert s["options"][s["correct"]] == "right"
+        seen_positions.add(s["correct"])
+    # За 30 перемешиваний правильный ответ должен побывать на разных позициях.
+    assert len(seen_positions) >= 3
+
+
+def test_validate_distributes_correct_positions():
+    data = validate_lesson_payload(_payload())
+    positions = {q["correct"] for q in data["questions"]}
+    # Все вопросы с correct=0 в фикстуре? Нет: i%4. Но даже если AI вернул
+    # все нули — шафл должен разбросать позиции.
+    assert len(positions) >= 2
+
 def test_extract_json_with_wrappers():
-    raw = "Вот урок:\n```json\n" + json.dumps({"a": 1}) + "\n```"
+    raw = "Here is a lesson:\n```json\n" + json.dumps({"a": 1}) + "\n```"
     assert _extract_json(raw) == {"a": 1}
 
 
@@ -75,11 +95,11 @@ async def test_ensure_content_generates_and_caches(uow):
     content = await svc.ensure_content(lesson_id)
     assert content and "Reported speech" in content
     assert ai.calls == 1
-    # Второй вызов — из кэша, без AI.
+    # Р’С‚РѕСЂРѕР№ РІС‹Р·РѕРІ вЂ” РёР· РєСЌС€Р°, Р±РµР· AI.
     content2 = await svc.ensure_content(lesson_id)
     assert content2 == content
     assert ai.calls == 1
-    # Банк вопросов создан.
+    # Р‘Р°РЅРє РІРѕРїСЂРѕСЃРѕРІ СЃРѕР·РґР°РЅ.
     tests = await uow.lessons.get_tests_by_lesson(lesson_id)
     assert len(tests) == 10
     assert all(t.source == "ai" for t in tests)
@@ -91,8 +111,8 @@ async def test_pick_five_random_from_bank(uow):
     await svc.ensure_content(lesson_id)
     picked = await svc.pick_test_questions(lesson_id)
     assert len(picked) == 5
-    ids = {t.id for t in picked}
-    assert len(ids) == 5  # без дублей
+    ids = {t["id"] for t in picked}
+    assert len(ids) == 5  # Р±РµР· РґСѓР±Р»РµР№
 
 
 async def test_adaptive_difficulty_by_mastery(uow):
@@ -101,9 +121,9 @@ async def test_adaptive_difficulty_by_mastery(uow):
     await svc.ensure_content(lesson_id)
     easy = await svc.pick_test_questions(lesson_id, mastery=10)
     hard = await svc.pick_test_questions(lesson_id, mastery=90)
-    # При низком mastery приоритет лёгким, при высоком — сложным.
-    assert sum(t.difficulty == 1 for t in easy) >= sum(t.difficulty == 1 for t in hard)
-    assert sum(t.difficulty == 3 for t in hard) >= sum(t.difficulty == 3 for t in easy)
+    # РџСЂРё РЅРёР·РєРѕРј mastery РїСЂРёРѕСЂРёС‚РµС‚ Р»С‘РіРєРёРј, РїСЂРё РІС‹СЃРѕРєРѕРј вЂ” СЃР»РѕР¶РЅС‹Рј.
+    assert sum(t["difficulty"] == 1 for t in easy) >= sum(t["difficulty"] == 1 for t in hard)
+    assert sum(t["difficulty"] == 3 for t in hard) >= sum(t["difficulty"] == 3 for t in easy)
 
 
 async def test_ai_failure_keeps_old_content(uow):
@@ -112,4 +132,4 @@ async def test_ai_failure_keeps_old_content(uow):
     with pytest.raises(RuntimeError):
         await svc.ensure_content(lesson_id)
     lesson = await uow.lessons.get_by_id(lesson_id)
-    assert lesson.full_content is None  # ничего битого не сохранено
+    assert lesson.full_content is None  # РЅРёС‡РµРіРѕ Р±РёС‚РѕРіРѕ РЅРµ СЃРѕС…СЂР°РЅРµРЅРѕ

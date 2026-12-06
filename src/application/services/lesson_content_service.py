@@ -53,7 +53,13 @@ class LessonContentService:
         return payload["content"]
 
     async def pick_test_questions(self, lesson_id: int, mastery: int | None = None) -> list:
-        """5 случайных вопросов из банка с учётом mastery (адаптивная сложность)."""
+        """5 случайных вопросов из банка с учётом mastery (адаптивная сложность).
+
+        Варианты ответов перемешиваются при каждом показе — защита от
+        заучивания позиции правильного ответа.
+        """
+        from src.application.services.lesson_ai import _shuffle_options
+
         tests = await self._uow.lessons.get_tests_by_lesson(lesson_id)
         ai_bank = [t for t in tests if getattr(t, "source", "seed") == "ai"]
         pool = ai_bank if len(ai_bank) >= QUESTIONS_PER_TEST else tests
@@ -69,4 +75,18 @@ class LessonContentService:
         else:
             picked = random.sample(pool, min(QUESTIONS_PER_TEST, len(pool)))
         random.shuffle(picked)
-        return picked
+        # Перемешиваем варианты каждого вопроса (снапшот для FSM).
+        result = []
+        for t in picked:
+            opts = t.options if isinstance(t.options, list) else __import__("json").loads(t.options)
+            shuffled = _shuffle_options({"options": list(opts), "correct": t.correct})
+            result.append({
+                "id": t.id,
+                "lesson_id": t.lesson_id,
+                "question": t.question,
+                "options": shuffled["options"],
+                "correct": shuffled["correct"],
+                "explanation": getattr(t, "explanation", None),
+                "difficulty": t.difficulty,
+            })
+        return result
