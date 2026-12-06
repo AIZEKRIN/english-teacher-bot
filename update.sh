@@ -20,6 +20,22 @@ fi
 
 echo "$LOG_TAG updating $prev_commit -> $new_commit"
 
+# ─── Fail-fast: BOT_TOKEN обязателен ДО деплоя (без него бот не подключится). ───
+# ROUTERAI_API_KEY может легально храниться в БД (админка → app_settings),
+# поэтому его отсутствие в .env — предупреждение, а не блокировка деплоя.
+if [ ! -f .env ]; then
+    echo "$LOG_TAG ABORT: .env not found"
+    exit 1
+fi
+if ! grep -qE '^[[:space:]]*BOT_TOKEN=[^[:space:]]+' .env; then
+    echo "$LOG_TAG ABORT: BOT_TOKEN is not set in .env"
+    exit 1
+fi
+if ! grep -qE '^[[:space:]]*ROUTERAI_API_KEY=[^[:space:]]+' .env; then
+    echo "$LOG_TAG WARNING: ROUTERAI_API_KEY is empty in .env — AI features will not work"
+    echo "$LOG_TAG WARNING: unless the key was saved via the admin panel (app_settings in DB)"
+fi
+
 # Бэкап базы ПЕРЕД обновлением — данные защищены при любом деплое.
 if [ -f backup.sh ]; then
     bash backup.sh || echo "$LOG_TAG backup failed (continuing update)"

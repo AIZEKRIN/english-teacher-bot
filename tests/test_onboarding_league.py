@@ -1,14 +1,11 @@
 """Тесты онбординга и Лиги Чемпионов."""
 from datetime import UTC, datetime, timedelta
 
-import pytest
 
 from src.application.services import onboarding_service as ob
 from src.application.services.champions_league_service import ChampionsLeagueService
 from src.application.services.tournament_service import TournamentService
 from src.presentation.keyboards import main_menu
-
-pytestmark = pytest.mark.asyncio
 
 
 async def test_stage_progression_monotonic(uow):

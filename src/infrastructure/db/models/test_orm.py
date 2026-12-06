@@ -7,6 +7,12 @@ from src.infrastructure.db.base import Base
 
 
 class TestORM(Base):
+    """ORM-модель вопроса теста (таблица tests).
+
+    `__test__ = False` — указание pytest не пытаться собирать этот класс
+    как набор тестов (префикс Test вызывал PytestCollectionWarning).
+    """
+    __test__ = False
     __tablename__ = "tests"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)

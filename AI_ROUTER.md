@@ -1,54 +1,64 @@
 # AI Router
 
-The bot uses a health-aware provider router without changing the application-level `AIClient` API.
+The bot uses a single cloud AI provider: **RouterAI** (OpenAI-compatible aggregator,
+hosted in Russia — no proxy required on VPS). Ollama, Gemini and OpenAI providers
+were removed as unused on VPS (commit `75b6d49`). The application-level `AIClient`
+API is preserved.
 
 ## Routing
 
-- `AI_PROVIDER=auto` uses `AI_PRIMARY_PROVIDER` (default: `ollama`).
-- Ollama is local and bypasses proxy environment settings.
-- Gemini uses Google's official OpenAI-compatible endpoint when `GEMINI_API_KEY` is configured.
-- OpenAI remains a cloud fallback.
-- Provider failures enter a cooldown to avoid hammering unavailable services.
-- 4xx authentication/permission/region-style failures are not retried against the same provider during the request.
+- `AI_PRIMARY_PROVIDER=routerai` (the only provider).
+- RouterAI connects directly, bypassing `TELEGRAM_PROXY`.
+- Requests that fail transiently are retried by the aiogram `NetworkRetryMiddleware`.
+- A billing/quota 429 response enters a cooldown (`AI_FALLBACK_COOLDOWN`) so users
+  don't wait 30 seconds on every message.
+- The AI admin panel (Telegram `/admin` → AI) can change the API key and the model
+  at runtime — no bot restart required.
+
+## Smart model selection
+
+`OpenAICompatibleProvider` picks `ROUTERAI_MODEL` for normal requests and switches
+to `ROUTERAI_SMART_MODEL` when `max_tokens >= 700` (deep lesson generation,
+essays, long roleplays).
 
 ## Environment
 
 ```env
 AI_ENABLED=true
-AI_PROVIDER=auto
-AI_PRIMARY_PROVIDER=ollama
-AI_FALLBACK_ENABLED=true
+AI_PRIMARY_PROVIDER=routerai
 AI_PROVIDER_TIMEOUT=30
-AI_FALLBACK_COOLDOWN=300
+AI_FALLBACK_COOLDOWN=60
 
-OLLAMA_ENABLED=true
-OLLAMA_HOST=http://localhost:11434
-OLLAMA_MODEL=qwen2.5:14b
-
-GEMINI_ENABLED=true
-GEMINI_API_KEY=
-GEMINI_MODEL=gemini-3.8-flash
-GEMINI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
-GEMINI_PROXY=
-
-OPENAI_ENABLED=true
-OPENAI_API_KEY=
-OPENAI_MODEL=gpt-4o-mini
-OPENAI_PROXY=
+ROUTERAI_ENABLED=true
+ROUTERAI_API_KEY=<your key from routerai.ru>
+ROUTERAI_BASE_URL=https://routerai.ru/api/v1
+ROUTERAI_MODEL=openai/gpt-4o-mini
+ROUTERAI_SMART_MODEL=anthropic/claude-haiku-4.5
 ```
 
-`GEMINI_PROXY`, `OPENAI_PROXY` and then `TELEGRAM_PROXY` are considered for cloud routing. Ollama deliberately does not inherit those proxies.
+`ROUTERAI_API_KEY` is **required** — without it `AIClient` reports `configured=False`
+and every AI feature (chat, essays, roleplay, lesson generation, pronunciation TTS)
+returns an authentication error.
 
-Provider counters shown in the admin panel are process-local since the current bot start. The persisted daily AI quota/usage remains in SQLite/Postgres and is still the source of truth for user limits.
+## Runtime overrides (admin panel)
 
+Values saved to the `app_settings` table take priority over `.env`:
 
-## Local model routing
+- `/admin` → «🤖 ИИ» → change key or model.
+- On bot start, `AIManagementService.apply_db_overrides()` applies stored values
+  to the live `AIClient`.
+- `Reset to .env` clears both overrides.
 
-Short interactions use `OLLAMA_FAST_MODEL` (default `qwen3:8b`). Deeper generations requesting
-700 or more output tokens use `OLLAMA_SMART_MODEL` (default `qwen3:14b`). Ollama health checks
-require both configured models to be present locally.
+## Billing / quota protection
 
-## Billing/quota protection
+A 429 response with `insufficient_quota` / `credit_balance_exhausted` enters a
+long cooldown instead of blocking users on every message. The admin AI panel
+shows the remaining cooldown and the block reason.
 
-A cloud provider returning a billing/quota 429 enters a 24-hour cooldown instead of being called
-again on every Telegram message. The admin AI panel shows the cooldown and block reason.
+## Pricing
+
+`AIPricingService` caches per-model RUB prices in `app_settings` (key
+`ai_prices_json`). Prices can be refreshed from the public RouterAI catalog
+(`https://routerai.ru/api/v1/models`) via the admin panel, or automatically
+when the cache is older than 24 hours. The daily spend is tracked per user in
+`ai_usage` and capped by `AI_DAILY_BUDGET_RUB` (0 = unlimited).

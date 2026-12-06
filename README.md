@@ -1,4 +1,4 @@
-# English Teacher Bot v1.1.0
+# English Teacher Bot v1.1.3
 
 Полноценный Telegram-бот для изучения английского: уроки и тесты, словарь со SM-2, XP/ранги/стрики/достижения, дуэли, турниры, Escape Room, игры с песнями, грамматический квиз, AI-чат и голосовой режим.
 
@@ -23,7 +23,7 @@
 - XP начисляется за завершённые игровые действия;
 - прохождение урока сохраняется в `user_progress`;
 - достижения за идеальный тест и Escape Room;
-- AI-клиент использует долгоживущие HTTP-клиенты, TTL health-check Ollama и fallback;
+- AI-клиент: единственный провайдер RouterAI, долгоживущие HTTP-клиенты, cooldown при billing/quota-ошибках;
 - история AI ограничена на уровне FSM;
 - rate limiter очищает устаревшие записи;
 - graceful shutdown закрывает AI/DB ресурсы;
@@ -39,7 +39,7 @@
 3. `.venv\Scripts\activate`
 4. `pip install -r requirements.txt`
 5. Скопируй `.env.example` в `.env` и задай `BOT_TOKEN`.
-6. Для AI: установи Ollama и скачай модель или задай `OPENAI_API_KEY`.
+6. Для AI: задай `ROUTERAI_API_KEY` (ключ с routerai.ru) — RouterAI является единственным AI-провайдером.
 7. Для голосового режима нужен FFmpeg; локальный STT требует `faster-whisper`.
 8. Запуск: `python -m src.main` или `run.bat`.
 
@@ -63,7 +63,7 @@ docker compose logs -f bot
 python -m pytest -q
 ```
 
-В исходном проекте есть 32 интеграционных теста. Для них нужен `aiosqlite`; все runtime-зависимости перечислены в `requirements.txt`.
+Актуальный набор автотестов находится в `tests/` (pytest, asyncio_mode=auto). Все runtime-зависимости перечислены в `requirements.txt`.
 
 ## Важно
 

@@ -1,12 +1,9 @@
 """Тесты напоминаний SM-2: агрегация по пользователям + плюрализация."""
 from datetime import datetime, timedelta
 
-import pytest
 
 from src.infrastructure.db.models.vocabulary_orm import VocabularyWordORM
 from src.infrastructure.scheduler.scheduler import _plural_words
-
-pytestmark = pytest.mark.asyncio
 
 
 async def test_due_counts_only_users_with_due_words(uow, session, vocabulary_service):

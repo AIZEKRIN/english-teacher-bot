@@ -12,25 +12,13 @@ def test_duel_deadline_is_expired_logic():
     assert deadline <= datetime.now(UTC)
 
 
-def test_ollama_model_selection_settings():
+def test_routerai_default_settings():
+    """RouterAI — единственный AI-провайдер (commit 75b6d49); дефолты из кода."""
     from src.infrastructure.config.settings import Settings
 
-    # _env_file=None — изоляция от локального .env (модели там могут быть переопределены);
-    # значения передаём явно, чтобы тест проверял логику выбора, а не окружение машины.
-    settings = Settings(
-        bot_token="test",
-        _env_file=None,
-        ollama_fast_model="qwen3:8b",
-        ollama_smart_model="qwen3:14b",
-    )
-    assert settings.ollama_fast_model == "qwen3:8b"
-    assert settings.ollama_smart_model == "qwen3:14b"
-
-
-def test_ollama_model_defaults_without_env():
-    from src.infrastructure.config.settings import Settings
-
+    # _env_file=None — изоляция от локального .env
     settings = Settings(bot_token="test", _env_file=None)
-    # Дефолты из кода, не из .env
-    assert settings.ollama_fast_model
-    assert settings.ollama_smart_model
+    assert settings.ai_primary_provider == "routerai"
+    assert settings.routerai_base_url == "https://routerai.ru/api/v1"
+    assert settings.routerai_model == "openai/gpt-4o-mini"
+    assert settings.routerai_smart_model == "anthropic/claude-haiku-4.5"

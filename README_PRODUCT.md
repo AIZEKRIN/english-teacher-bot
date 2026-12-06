@@ -17,6 +17,6 @@
 ## Health
 `GET /health` on port 8080.
 
-## AI Router 1.0.5
+## AI Router (RouterAI only)
 
-The production branch now supports health-aware routing between local Ollama, Gemini and OpenAI. See `AI_ROUTER.md` for configuration and behavior. Existing application-level AI calls remain backward compatible.
+Since commit `75b6d49` the bot uses a single cloud AI provider — RouterAI (OpenAI-compatible, RU hosting, no proxy needed on VPS). Set `ROUTERAI_API_KEY` in `.env`; without it all AI features fail. See `AI_ROUTER.md` for configuration, smart-model selection and admin runtime overrides.
