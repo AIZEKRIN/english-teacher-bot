@@ -97,12 +97,8 @@ class AdminService:
         return {
             "database": self._settings.database_url,
             "ai_enabled": self._settings.ai_enabled,
-            "ollama_enabled": self._settings.ollama_enabled,
             "routerai_configured": self._settings.is_routerai_configured,
-            "gemini_configured": self._settings.is_gemini_configured,
-            "openai_configured": self._settings.is_openai_configured,
             "health": f"{self._settings.health_host}:{self._settings.health_port}",
             "admins": len(self._settings.admin_ids),
-            "primary": self._settings.ai_primary_provider,
-            "fallback": self._settings.ai_fallback_enabled,
+            "primary": "routerai",
         }

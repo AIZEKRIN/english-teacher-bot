@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import asyncio
 import time
@@ -19,86 +19,6 @@ except ImportError:  # pragma: no cover
     AsyncOpenAI = None
 
 
-class OllamaProvider:
-    name = "ollama"
-
-    def __init__(self, settings):
-        self.settings = settings
-        self._session: aiohttp.ClientSession | None = None
-
-    async def _session_get(self) -> aiohttp.ClientSession:
-        if self._session is None or self._session.closed:
-            # No proxy: Ollama is deliberately local and must never inherit Telegram/Tor routing.
-            connector = aiohttp.TCPConnector()
-            self._session = aiohttp.ClientSession(connector=connector, trust_env=False)
-        return self._session
-
-    async def health(self) -> bool:
-        session = await self._session_get()
-        try:
-            async with session.get(f"{self.settings.ollama_host}/api/tags", timeout=aiohttp.ClientTimeout(total=3)) as resp:
-                if resp.status != 200:
-                    return False
-                data = await resp.json()
-                models = {m.get("name") for m in data.get("models", [])}
-                required = {
-                    getattr(self.settings, "ollama_fast_model", self.settings.ollama_model),
-                    getattr(self.settings, "ollama_smart_model", self.settings.ollama_model),
-                }
-                return required.issubset(models)
-        except Exception:
-            return False
-
-    async def chat(self, messages: list[dict[str, Any]], *, temperature: float, max_tokens: int) -> AIResult:
-        session = await self._session_get()
-        fast_model = getattr(self.settings, "ollama_fast_model", self.settings.ollama_model)
-        smart_model = getattr(self.settings, "ollama_smart_model", self.settings.ollama_model)
-        model = smart_model if max_tokens >= 700 else fast_model
-        payload = {
-            "model": model,
-            "messages": messages,
-            "stream": False,
-            "keep_alive": "10m",
-            "options": {"temperature": temperature, "num_predict": max_tokens},
-        }
-        started = time.monotonic()
-        try:
-            async with session.post(
-                f"{self.settings.ollama_host}/api/chat",
-                json=payload,
-                timeout=aiohttp.ClientTimeout(total=self.settings.ollama_timeout),
-            ) as resp:
-                if resp.status != 200:
-                    text = await resp.text()
-                    raise AIProviderError(self.name, f"Ollama HTTP {resp.status}: {text[:300]}", status_code=resp.status)
-                data = await resp.json()
-                text = data.get("message", {}).get("content", "")
-                if not text:
-                    raise AIProviderError(self.name, "Ollama returned an empty response")
-                return AIResult(
-                    text=text,
-                    provider=self.name,
-                    input_tokens=int(data.get("prompt_eval_count") or 0),
-                    output_tokens=int(data.get("eval_count") or 0),
-                    latency_ms=int((time.monotonic() - started) * 1000),
-                    model=model,
-                )
-        except AIProviderError:
-            raise
-        except (aiohttp.ServerTimeoutError, asyncio.TimeoutError) as exc:
-            raise AIProviderError(
-                self.name,
-                f"{type(exc).__name__}: Ollama timeout after {self.settings.ollama_timeout}s",
-                retryable=True,
-            ) from exc
-        except Exception as exc:
-            raise AIProviderError(self.name, f"{type(exc).__name__}: {exc}", retryable=True) from exc
-
-    async def close(self):
-        if self._session and not self._session.closed:
-            await self._session.close()
-
-
 class OpenAICompatibleProvider:
     def __init__(
         self,
@@ -115,8 +35,8 @@ class OpenAICompatibleProvider:
         self.name = name
         self.settings = settings
         self.model = model
-        # Опциональная «умная» модель для длинных ответов (эссе, разборы):
-        # если max_tokens >= порога — используем её вместо быстрой.
+        # РћРїС†РёРѕРЅР°Р»СЊРЅР°СЏ В«СѓРјРЅР°СЏВ» РјРѕРґРµР»СЊ РґР»СЏ РґР»РёРЅРЅС‹С… РѕС‚РІРµС‚РѕРІ (СЌСЃСЃРµ, СЂР°Р·Р±РѕСЂС‹):
+        # РµСЃР»Рё max_tokens >= РїРѕСЂРѕРіР° вЂ” РёСЃРїРѕР»СЊР·СѓРµРј РµС‘ РІРјРµСЃС‚Рѕ Р±С‹СЃС‚СЂРѕР№.
         self.smart_model = smart_model
         self.smart_threshold_tokens = smart_threshold_tokens
         self._client = None
@@ -131,9 +51,9 @@ class OpenAICompatibleProvider:
         model: str | None = None,
         smart_model: str | None = None,
     ) -> None:
-        """Runtime-обновление ключа/модели (из админки) без перезапуска бота.
+        """Runtime-РѕР±РЅРѕРІР»РµРЅРёРµ РєР»СЋС‡Р°/РјРѕРґРµР»Рё (РёР· Р°РґРјРёРЅРєРё) Р±РµР· РїРµСЂРµР·Р°РїСѓСЃРєР° Р±РѕС‚Р°.
 
-        При смене ключа пересоздаём HTTP-клиент; смена модели — мгновенная.
+        РџСЂРё СЃРјРµРЅРµ РєР»СЋС‡Р° РїРµСЂРµСЃРѕР·РґР°С‘Рј HTTP-РєР»РёРµРЅС‚; СЃРјРµРЅР° РјРѕРґРµР»Рё вЂ” РјРіРЅРѕРІРµРЅРЅР°СЏ.
         """
         changed_client = False
         if api_key is not None and api_key != self._api_key:

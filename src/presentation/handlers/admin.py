@@ -178,7 +178,7 @@ async def admin_callback(
             "",
             "<b>Провайдеры</b>",
         ]
-        labels = {"routerai": "RouterAI", "ollama": "Ollama", "gemini": "Gemini", "openai": "OpenAI"}
+        labels = {"routerai": "RouterAI"}
         for name, info in health.items():
             online = info.get("online")
             icon = "🟢" if online else "🔴"
@@ -194,9 +194,8 @@ async def admin_callback(
                 lines.append(f"   ↳ <code>{err}</code>")
         lines.extend([
             "",
-            f"Primary: <b>{s['ai_router']['primary']}</b>",
-            f"Fallback: <b>{'ON' if s['ai_router']['fallback_enabled'] else 'OFF'}</b>",
-            "ℹ️ Provider counters are in-memory since bot start; daily total above is persisted in DB.",
+            "Провайдер: <b>RouterAI</b> (единственный)",
+            "ℹ️ Счётчики — с момента старта бота; дневной итог выше хранится в БД.",
         ])
         text = "\n".join(lines)
     elif action == "system":
@@ -205,12 +204,8 @@ async def admin_callback(
             "⚙️ <b>Система</b>\n\n"
             f"База: <code>{escape(sys['database'])}</code>\n"
             f"AI включён: <b>{'да' if sys['ai_enabled'] else 'нет'}</b>\n"
-            f"Ollama: <b>{'ON' if sys['ollama_enabled'] else 'OFF'}</b>\n"
             f"RouterAI настроен: <b>{'да' if sys['routerai_configured'] else 'нет'}</b>\n"
-            f"Gemini настроен: <b>{'да' if sys['gemini_configured'] else 'нет'}</b>\n"
-            f"OpenAI настроен: <b>{'да' if sys['openai_configured'] else 'нет'}</b>\n"
-            f"Primary: <b>{escape(sys['primary'])}</b>\n"
-            f"Fallback: <b>{'ON' if sys['fallback'] else 'OFF'}</b>\n"
+            f"Провайдер: <b>{escape(sys['primary'])}</b> (единственный)\n"
             f"Health: <code>{escape(sys['health'])}</code>\n"
             f"Админов: <b>{sys['admins']}</b>"
         )

@@ -1,4 +1,8 @@
-"""Backward-compatible AI facade backed by a health-aware Ollama/Gemini/OpenAI router."""
+"""AI facade: единственный провайдер RouterAI (облако, OpenAI-совместимый).
+
+Ollama/Gemini/OpenAI удалены как неиспользуемые на VPS. Роутер сохранён
+для cooldown/billing-логики и статистики; fallback'ов больше нет.
+"""
 from __future__ import annotations
 
 import json
@@ -7,7 +11,7 @@ from typing import Any, Dict, List, Optional
 
 from src.infrastructure.ai.ai_router import AIRouter, ProviderAdapter
 from src.infrastructure.ai.ai_types import ProviderState
-from src.infrastructure.ai.providers import OllamaProvider, OpenAICompatibleProvider
+from src.infrastructure.ai.providers import OpenAICompatibleProvider
 from src.infrastructure.config.settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -18,9 +22,7 @@ class AIClient:
 
     def __init__(self, settings: Settings):
         self._settings = settings
-        self._ollama = OllamaProvider(settings)
-        # RouterAI — приоритетный облачный провайдер (OpenAI-совместимый).
-        # Прокси намеренно None: хостинг в РФ, Tor/прокси только сломает доступ.
+        # RouterAI — единственный провайдер. Прокси не нужен (хостинг в РФ).
         self._routerai = OpenAICompatibleProvider(
             "routerai", settings,
             api_key=settings.routerai_api_key,
@@ -29,20 +31,6 @@ class AIClient:
             proxy=None,
             smart_model=settings.routerai_smart_model,
         )
-        self._gemini = OpenAICompatibleProvider(
-            "gemini", settings,
-            api_key=settings.gemini_api_key,
-            base_url=settings.gemini_base_url,
-            model=settings.gemini_model,
-            proxy=settings.effective_gemini_proxy,
-        )
-        self._openai = OpenAICompatibleProvider(
-            "openai", settings,
-            api_key=settings.openai_api_key,
-            base_url=settings.openai_base_url,
-            model=settings.openai_model,
-            proxy=settings.effective_openai_proxy,
-        )
         adapters = [
             ProviderAdapter(
                 "routerai",
@@ -50,29 +38,10 @@ class AIClient:
                 self._routerai.chat,
                 self._routerai.health,
             ),
-            ProviderAdapter(
-                "ollama",
-                ProviderState(settings.ollama_enabled, bool(settings.ollama_host and (settings.ollama_fast_model or settings.ollama_model))),
-                self._ollama.chat,
-                self._ollama.health,
-            ),
-            ProviderAdapter(
-                "gemini",
-                ProviderState(settings.gemini_enabled, self._gemini.configured),
-                self._gemini.chat,
-                self._gemini.health,
-            ),
-            ProviderAdapter(
-                "openai",
-                ProviderState(settings.openai_enabled, self._openai.configured),
-                self._openai.chat,
-                self._openai.health,
-            ),
         ]
-        primary = settings.ai_primary_provider if settings.ai_provider == "auto" else settings.ai_provider
         self._router = AIRouter(
-            primary=primary,
-            fallback_enabled=settings.ai_fallback_enabled,
+            primary="routerai",
+            fallback_enabled=False,
             cooldown_seconds=settings.ai_fallback_cooldown,
             adapters=adapters,
         )
@@ -231,6 +200,3 @@ class AIClient:
 
     async def close(self) -> None:
         await self._routerai.close()
-        await self._ollama.close()
-        await self._gemini.close()
-        await self._openai.close()

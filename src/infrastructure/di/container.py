@@ -28,7 +28,6 @@ from src.infrastructure.db.session import create_engine, create_session_factory
 from src.infrastructure.voice.stt_service import (
     STTService,
     WhisperLocalEngine,
-    WhisperOpenAIEngine,
 )
 from src.infrastructure.voice.tts_service import (
     EdgeTTSEngine,
@@ -103,7 +102,6 @@ class AppProvider(Provider):
 
         return STTService(engines=[
             WhisperLocalEngine(model_size=settings.whisper_model, device=settings.whisper_device, compute_type=settings.whisper_compute_type, beam_size=settings.whisper_beam_size, vad_filter=settings.whisper_vad_filter),
-            WhisperOpenAIEngine(api_key=settings.openai_api_key),
         ])
 
     # ---------- сессия и UoW (REQUEST) ----------
