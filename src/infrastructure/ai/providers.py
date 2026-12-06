@@ -35,8 +35,8 @@ class OpenAICompatibleProvider:
         self.name = name
         self.settings = settings
         self.model = model
-        # РћРїС†РёРѕРЅР°Р»СЊРЅР°СЏ В«СѓРјРЅР°СЏВ» РјРѕРґРµР»СЊ РґР»СЏ РґР»РёРЅРЅС‹С… РѕС‚РІРµС‚РѕРІ (СЌСЃСЃРµ, СЂР°Р·Р±РѕСЂС‹):
-        # РµСЃР»Рё max_tokens >= РїРѕСЂРѕРіР° вЂ” РёСЃРїРѕР»СЊР·СѓРµРј РµС‘ РІРјРµСЃС‚Рѕ Р±С‹СЃС‚СЂРѕР№.
+        # Опциональная «умная» модель для длинных ответов (эссе, разборы):
+        # если max_tokens >= порога — используем её вместо быстрой.
         self.smart_model = smart_model
         self.smart_threshold_tokens = smart_threshold_tokens
         self._client = None
@@ -51,9 +51,9 @@ class OpenAICompatibleProvider:
         model: str | None = None,
         smart_model: str | None = None,
     ) -> None:
-        """Runtime-РѕР±РЅРѕРІР»РµРЅРёРµ РєР»СЋС‡Р°/РјРѕРґРµР»Рё (РёР· Р°РґРјРёРЅРєРё) Р±РµР· РїРµСЂРµР·Р°РїСѓСЃРєР° Р±РѕС‚Р°.
+        """Runtime-обновление ключа/модели (из админки) без перезапуска бота.
 
-        РџСЂРё СЃРјРµРЅРµ РєР»СЋС‡Р° РїРµСЂРµСЃРѕР·РґР°С‘Рј HTTP-РєР»РёРµРЅС‚; СЃРјРµРЅР° РјРѕРґРµР»Рё вЂ” РјРіРЅРѕРІРµРЅРЅР°СЏ.
+        При смене ключа пересоздаём HTTP-клиент; смена модели — мгновенная.
         """
         changed_client = False
         if api_key is not None and api_key != self._api_key:

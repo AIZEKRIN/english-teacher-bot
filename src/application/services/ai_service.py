@@ -41,7 +41,7 @@ class AIService:
             if user_id in self._settings.admin_ids:
                 limit = self._settings.ai_premium_daily_requests
             else:
-                # Premium-РїРѕРґРїРёСЃРєР° (СЂСѓС‡РЅР°СЏ РІС‹РґР°С‡Р° РёР»Рё РѕРїР»Р°С‚Р° Stars) СЂР°СЃС€РёСЂСЏРµС‚ РєРІРѕС‚Сѓ.
+                # Premium-подписка (ручная выдача или оплата Stars) расширяет квоту.
                 user = await self._uow.users.get_by_telegram_id(user_id)
                 if user is not None and user.is_premium:
                     until = user.premium_until
@@ -56,7 +56,7 @@ class AIService:
                             limit = self._settings.ai_premium_daily_requests
             if used >= limit:
                 raise RuntimeError(
-                    f"Р”РЅРµРІРЅРѕР№ Р»РёРјРёС‚ AI РёСЃС‡РµСЂРїР°РЅ: {limit} Р·Р°РїСЂРѕСЃРѕРІ. РџРѕРїСЂРѕР±СѓР№ Р·Р°РІС‚СЂР°."
+                    f"Дневной лимит AI исчерпан: {limit} запросов. Попробуй завтра."
                 )
 
     async def record_success(
@@ -67,14 +67,14 @@ class AIService:
         output_tokens: int = 0,
         model: str | None = None,
     ) -> None:
-        """РЎРїРёСЃР°РЅРёРµ РєРІРѕС‚С‹. Р’С‹Р·С‹РІР°РµС‚СЃСЏ РїРѕСЃР»Рµ РЈРЎРџР•РЁРќРћР™ РѕС‚РїСЂР°РІРєРё РѕС‚РІРµС‚Р° РїРѕР»СЊР·РѕРІР°С‚РµР»СЋ,
-        С‡С‚РѕР±С‹ РЅРµ СЃРїРёСЃС‹РІР°С‚СЊ Р·Р°РїСЂРѕСЃ, РµСЃР»Рё РґРѕСЃС‚Р°РІРєР° СЃРѕРѕР±С‰РµРЅРёСЏ СѓРїР°Р»Р°."""
+        """Списание квоты. Вызывается после УСПЕШНОЙ отправки ответа пользователю,
+        чтобы не списывать запрос, если доставка сообщения упала."""
         await self._record_success(
             user_id, input_tokens=input_tokens, output_tokens=output_tokens, model=model
         )
 
     async def record_tts(self, user_id: int, chars: int) -> None:
-        """РЈС‡С‘С‚ РѕР·РІСѓС‡РєРё (СЃРёРјРІРѕР»С‹ + СЃС‚РѕРёРјРѕСЃС‚СЊ). РќРµ СЃРїРёСЃС‹РІР°РµС‚ РєРІРѕС‚Сѓ Р·Р°РїСЂРѕСЃРѕРІ."""
+        """Учёт озвучки (символы + стоимость). Не списывает квоту запросов."""
         if self._uow is None or chars <= 0:
             return
         pricing = AIPricingService(self._uow)
@@ -114,8 +114,8 @@ class AIService:
     ) -> str:
         if learner_context:
             message = (
-                "[РљРѕРЅС‚РµРєСЃС‚ СѓС‡РµРЅРёРєР° вЂ” Р°РґР°РїС‚РёСЂСѓР№ СЃР»РѕР¶РЅРѕСЃС‚СЊ]\n"
-                f"{learner_context}\n\nР—Р°РїСЂРѕСЃ:\n{message}"
+                "[Контекст ученика — адаптируй сложность]\n"
+                f"{learner_context}\n\nЗапрос:\n{message}"
             )
         if user_id is not None:
             await self._check_quota(user_id)
@@ -125,7 +125,7 @@ class AIService:
         result = await method(message, history)
         if user_id is not None:
             if usage is not None:
-                # РћС‚Р»РѕР¶РµРЅРЅРѕРµ СЃРїРёСЃР°РЅРёРµ: С…РµРЅРґР»РµСЂ РІС‹Р·РѕРІРµС‚ record_success РїРѕСЃР»Рµ РѕС‚РїСЂР°РІРєРё.
+                # Отложенное списание: хендлер вызовет record_success после отправки.
                 usage["input_tokens"] = result.get("input_tokens", 0)
                 usage["output_tokens"] = result.get("output_tokens", 0)
                 usage["model"] = result.get("model")
@@ -146,7 +146,7 @@ class AIService:
         usage: dict | None = None,
     ) -> str:
         if learner_context:
-            text = f"[РљРѕРЅС‚РµРєСЃС‚ СѓС‡РµРЅРёРєР°: {learner_context}]\n\n{text}"
+            text = f"[Контекст ученика: {learner_context}]\n\n{text}"
         if user_id is not None:
             await self._check_quota(user_id)
         method = getattr(self._client, "check_essay_with_usage", None)
@@ -177,13 +177,13 @@ class AIService:
         usage: dict | None = None,
     ) -> str:
         prompts = {
-            "в• Р—Р°РєР°Р· РІ РєР°С„Рµ": "РўС‹ вЂ” Р±Р°СЂРёСЃС‚Р°. РЇ С…РѕС‡Сѓ Р·Р°РєР°Р·Р°С‚СЊ РєРѕС„Рµ. РќР°С‡РЅРё РґРёР°Р»РѕРі.",
-            "рџ’ј Р”РµР»РѕРІР°СЏ РІСЃС‚СЂРµС‡Р°": "РўС‹ вЂ” РґРµР»РѕРІРѕР№ РїР°СЂС‚РЅС‘СЂ. РњС‹ РІСЃС‚СЂРµС‡Р°РµРјСЃСЏ РѕР±СЃСѓРґРёС‚СЊ РїСЂРѕРµРєС‚. РќР°С‡РЅРё РґРёР°Р»РѕРі.",
-            "рџЋ¤ РРЅС‚РµСЂРІСЊСЋ": "РўС‹ вЂ” HR-РјРµРЅРµРґР¶РµСЂ. РџСЂРѕРІРѕРґСЊ СЃРѕ РјРЅРѕР№ СЃРѕР±РµСЃРµРґРѕРІР°РЅРёРµ. РќР°С‡РЅРё СЃ РїРµСЂРІРѕРіРѕ РІРѕРїСЂРѕСЃР°.",
+            "☕ Заказ в кафе": "Ты — бариста. Я хочу заказать кофе. Начни диалог.",
+            "💼 Деловая встреча": "Ты — деловой партнёр. Мы встречаемся обсудить проект. Начни диалог.",
+            "🎤 Интервью": "Ты — HR-менеджер. Проводь со мной собеседование. Начни с первого вопроса.",
         }
-        prompt = prompts.get(scene, "РўС‹ вЂ” СЃРѕР±РµСЃРµРґРЅРёРє. РќР°С‡РЅРё РґРёР°Р»РѕРі.")
+        prompt = prompts.get(scene, "Ты — собеседник. Начни диалог.")
         if learner_context:
-            prompt += "\n\nРђРґР°РїС‚РёСЂСѓР№ СЃР»РѕР¶РЅРѕСЃС‚СЊ: " + learner_context
+            prompt += "\n\nАдаптируй сложность: " + learner_context
         if user_id is not None:
             await self._check_quota(user_id)
         method = getattr(self._client, "roleplay_with_usage", None)

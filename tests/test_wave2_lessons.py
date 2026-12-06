@@ -1,4 +1,4 @@
-"""РўРµСЃС‚С‹ Р’РѕР»РЅС‹ 2: РіРµРЅРµСЂР°С†РёСЏ СѓСЂРѕРєРѕРІ, РєСЌС€, Р±Р°РЅРє РІРѕРїСЂРѕСЃРѕРІ, Р°РґР°РїС‚РёРІРЅС‹Р№ РїРѕРґР±РѕСЂ."""
+"""Тесты Волны 2: генерация уроков, кэш, банк вопросов, адаптивный подбор."""
 import json
 
 import pytest
@@ -8,15 +8,13 @@ from src.application.services.lesson_content_service import LessonContentService
 from src.infrastructure.db.models.lesson_orm import LessonORM
 from src.infrastructure.db.models.test_orm import TestORM
 
-pytestmark = pytest.mark.asyncio
-
 
 def _payload(n_questions=10):
     return {
-        "content": "рџ“Њ РџСЂР°РІРёР»Рѕ\n" + ("Reported speech explanation. " * 30),
+        "content": "📌 Правило\n" + ("Reported speech explanation. " * 30),
         "questions": [
             {"question": f"Q{i}?", "options": ["a", "b", "c", "d"], "correct": i % 4,
-             "explanation": "РїРѕС‚РѕРјСѓ С‡С‚Рѕ", "difficulty": (i % 3) + 1}
+             "explanation": "потому что", "difficulty": (i % 3) + 1}
             for i in range(n_questions)
         ],
     }
@@ -46,7 +44,7 @@ async def _make_lesson(uow) -> int:
 def test_validate_payload_ok():
     data = validate_lesson_payload(_payload())
     assert len(data["questions"]) == 10
-    assert data["content"].startswith("рџ“Њ")
+    assert data["content"].startswith("📌")
 
 
 def test_validate_rejects_short_content():
@@ -95,11 +93,11 @@ async def test_ensure_content_generates_and_caches(uow):
     content = await svc.ensure_content(lesson_id)
     assert content and "Reported speech" in content
     assert ai.calls == 1
-    # Р’С‚РѕСЂРѕР№ РІС‹Р·РѕРІ вЂ” РёР· РєСЌС€Р°, Р±РµР· AI.
+    # Второй вызов — из кэша, без AI.
     content2 = await svc.ensure_content(lesson_id)
     assert content2 == content
     assert ai.calls == 1
-    # Р‘Р°РЅРє РІРѕРїСЂРѕСЃРѕРІ СЃРѕР·РґР°РЅ.
+    # Банк вопросов создан.
     tests = await uow.lessons.get_tests_by_lesson(lesson_id)
     assert len(tests) == 10
     assert all(t.source == "ai" for t in tests)
@@ -112,7 +110,7 @@ async def test_pick_five_random_from_bank(uow):
     picked = await svc.pick_test_questions(lesson_id)
     assert len(picked) == 5
     ids = {t["id"] for t in picked}
-    assert len(ids) == 5  # Р±РµР· РґСѓР±Р»РµР№
+    assert len(ids) == 5  # без дублей
 
 
 async def test_adaptive_difficulty_by_mastery(uow):
@@ -121,7 +119,7 @@ async def test_adaptive_difficulty_by_mastery(uow):
     await svc.ensure_content(lesson_id)
     easy = await svc.pick_test_questions(lesson_id, mastery=10)
     hard = await svc.pick_test_questions(lesson_id, mastery=90)
-    # РџСЂРё РЅРёР·РєРѕРј mastery РїСЂРёРѕСЂРёС‚РµС‚ Р»С‘РіРєРёРј, РїСЂРё РІС‹СЃРѕРєРѕРј вЂ” СЃР»РѕР¶РЅС‹Рј.
+    # При низком mastery приоритет лёгким, при высоком — сложным.
     assert sum(t["difficulty"] == 1 for t in easy) >= sum(t["difficulty"] == 1 for t in hard)
     assert sum(t["difficulty"] == 3 for t in hard) >= sum(t["difficulty"] == 3 for t in easy)
 
@@ -132,4 +130,4 @@ async def test_ai_failure_keeps_old_content(uow):
     with pytest.raises(RuntimeError):
         await svc.ensure_content(lesson_id)
     lesson = await uow.lessons.get_by_id(lesson_id)
-    assert lesson.full_content is None  # РЅРёС‡РµРіРѕ Р±РёС‚РѕРіРѕ РЅРµ СЃРѕС…СЂР°РЅРµРЅРѕ
+    assert lesson.full_content is None  # ничего битого не сохранено
