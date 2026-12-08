@@ -10,6 +10,7 @@ import logging
 from typing import Any
 
 from src.infrastructure.ai.ai_client import AIClient
+from src.infrastructure.ai.prompts import build_system_prompt
 
 logger = logging.getLogger(__name__)
 
@@ -101,7 +102,10 @@ def validate_lesson_payload(data: dict) -> dict[str, Any]:
 async def generate_lesson_content(ai: AIClient, topic: str, level: str) -> dict[str, Any]:
     """Генерирует и валидирует полный урок. Бросает исключение при провале."""
     raw = await ai.chat(
-        [{"role": "user", "content": LESSON_PROMPT.format(topic=topic, level=level)}],
+        [
+            {"role": "system", "content": build_system_prompt("lesson", topic=topic, level=level)},
+            {"role": "user", "content": LESSON_PROMPT.format(topic=topic, level=level)},
+        ],
         temperature=0.6,
         max_tokens=3500,
     )
@@ -114,10 +118,13 @@ async def explain_mistake(ai: AIClient, topic: str, level: str, question: str, u
     """Персональный разбор ошибки на русском. При сбое — короткий fallback."""
     try:
         return await ai.chat(
-            [{"role": "user", "content": EXPLAIN_PROMPT.format(
-                topic=topic, level=level, question=question,
-                user_answer=user_answer, correct_answer=correct_answer,
-            )}],
+            [
+                {"role": "system", "content": build_system_prompt("explain")},
+                {"role": "user", "content": EXPLAIN_PROMPT.format(
+                    topic=topic, level=level, question=question,
+                    user_answer=user_answer, correct_answer=correct_answer,
+                )},
+            ],
             temperature=0.4,
             max_tokens=350,
         )

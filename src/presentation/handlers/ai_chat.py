@@ -24,6 +24,10 @@ router = Router(name="ai_chat")
 # Защита от зависания: максимум 3 минуты на ответ ИИ.
 AI_TIMEOUT = 180
 
+# Ограничение длины входящего текста: защита от prompt-flood и раздувания контекста.
+MAX_CHAT_INPUT = 2000
+MAX_ESSAY_INPUT = 4000
+
 
 class AIChatFSM(StatesGroup):
     free_chat = State()
@@ -190,6 +194,14 @@ async def free_chat_handler(
     ai_service: FromDishka[AIService],
     user_service: FromDishka[UserService],
 ):
+    if len(message.text) > MAX_CHAT_INPUT:
+        await message.answer(
+            f"⚠️ <b>Слишком длинное сообщение</b> (макс. {MAX_CHAT_INPUT} символов).\n\n"
+            "Сократи текст и попробуй ещё раз.",
+            parse_mode="HTML",
+        )
+        return
+
     data = await state.get_data()
     history = data.get("history", [])
 
@@ -295,15 +307,27 @@ async def roleplay_handler(
     ai_service: FromDishka[AIService],
     user_service: FromDishka[UserService],
 ):
+    if len(message.text) > MAX_CHAT_INPUT:
+        await message.answer(
+            f"⚠️ <b>Слишком длинная реплика</b> (макс. {MAX_CHAT_INPUT} символов).\n\n"
+            "Сократи её и продолжи диалог.",
+            parse_mode="HTML",
+        )
+        return
+
     data = await state.get_data()
     scene = data.get("scene", "☕ Заказ в кафе")
     history = data.get("history", [])
+    assert message.text is not None
+    user_text = message.text
 
     await message.bot.send_chat_action(message.chat.id, "typing")
     learner_context = await user_service.get_learning_context(message.from_user.id)
     usage: dict = {}
     response = await _call_ai(
-        ai_service.roleplay(scene, message.text, history, learner_context, message.from_user.id, usage=usage),
+        ai_service.roleplay(
+            scene, user_text, history, learner_context, message.from_user.id, usage=usage
+        ),
         message,
     )
     if response is None:
@@ -315,7 +339,7 @@ async def roleplay_handler(
     )
     await _record_usage(ai_service, message.from_user.id, usage)
 
-    history.append({"role": "user", "content": message.text})
+    history.append({"role": "user", "content": user_text})
     history.append({"role": "assistant", "content": response})
     history = history[-20:]
     await state.update_data(history=history)
@@ -342,7 +366,9 @@ async def roleplay_voice(
     learner_context = await user_service.get_learning_context(message.from_user.id)
     usage: dict = {}
     response = await _call_ai(
-        ai_service.roleplay(scene, text, history, learner_context, message.from_user.id, usage=usage),
+        ai_service.roleplay(
+            scene, text, history, learner_context, message.from_user.id, usage=usage
+        ),
         message,
     )
     if response is None:
@@ -393,6 +419,13 @@ async def essay_handler(
     if len(text) < 20:
         await message.answer(
             "⚠️ Текст слишком короткий. Напиши хотя бы 20 символов.",
+            parse_mode="HTML",
+        )
+        return
+    if len(text) > MAX_ESSAY_INPUT:
+        await message.answer(
+            f"⚠️ <b>Эссе слишком длинное</b> (макс. {MAX_ESSAY_INPUT} символов).\n\n"
+            "Сократи текст и отправь снова.",
             parse_mode="HTML",
         )
         return

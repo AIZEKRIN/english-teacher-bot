@@ -63,8 +63,7 @@ async def test_routerai_tts_maps_edge_voice_to_api_voice():
 
 
 def test_prompts_mention_auto_voice_and_multilang():
-    import inspect
-    from src.infrastructure.ai import ai_client as m
-    src = inspect.getsource(m.AIClient.free_chat_with_usage)
-    assert "озвучиваются" in src
-    assert "любой другой" in src
+    from src.infrastructure.ai import prompts as p
+    assert "озвучиваются" in p.MODE_FREE_CHAT
+    assert "любой другой" in p.MODE_FREE_CHAT
+    assert "English Tutor" in p.BASE_SYSTEM_PROMPT

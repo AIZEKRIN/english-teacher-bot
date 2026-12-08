@@ -11,7 +11,9 @@ from typing import Any, Dict, List, Optional
 
 from src.infrastructure.ai.ai_router import AIRouter, ProviderAdapter
 from src.infrastructure.ai.ai_types import ProviderState
+from src.infrastructure.ai.prompts import LEGACY_LESSON_SCHEMA, build_system_prompt
 from src.infrastructure.ai.providers import OpenAICompatibleProvider
+from src.infrastructure.ai.safety import apply_output_guard
 from src.infrastructure.config.settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -53,15 +55,21 @@ class AIClient:
         return result.text
 
     async def _chat_with_usage(
-        self, messages: List[Dict[str, Any]], temperature: float, max_tokens: int
+        self,
+        messages: List[Dict[str, Any]],
+        temperature: float,
+        max_tokens: int,
+        *,
+        mode: str = "",
     ) -> dict[str, Any]:
         if not self._settings.ai_enabled:
             raise RuntimeError("AI отключён настройкой AI_ENABLED=false")
         result = await self._router.chat(
             messages, temperature=temperature, max_tokens=max_tokens
         )
+        text, _flagged = apply_output_guard(result.text, mode=mode)
         return {
-            "text": result.text,
+            "text": text,
             "provider": result.provider,
             "model": result.model or result.provider,
             "input_tokens": result.input_tokens,
@@ -70,62 +78,59 @@ class AIClient:
         }
 
     async def free_chat_with_usage(
-        self, user_text: str, history: Optional[List[Dict]] = None
+        self,
+        user_text: str,
+        history: Optional[List[Dict]] = None,
+        *,
+        safety_reminder: bool = False,
     ) -> dict[str, Any]:
-        system = (
-            "Ты — дружелюбный репетитор по английскому языку. "
-            "Отвечай на вопросы ученика: грамматика, лексика, произношение, перевод. "
-            "Объясняй понятно, с примерами. Отвечай на том языке, на котором пишет ученик "
-            "(русский, английский или любой другой), но примеры давай на английском. "
-            "Будь терпеливым и поощряй ученика. "
-            "ВАЖНО: твои текстовые ответы автоматически озвучиваются ботом и отправляются "
-            "голосом. Никогда не говори, что ты не умеешь отправлять аудио или голосовые — "
-            "бот делает это за тебя."
-        )
+        system = build_system_prompt("free_chat", safety_reminder=safety_reminder)
         messages = [{"role": "system", "content": system}]
         if history:
             messages.extend(history)
         messages.append({"role": "user", "content": user_text})
-        return await self._chat_with_usage(messages, temperature=0.7, max_tokens=500)
+        return await self._chat_with_usage(
+            messages, temperature=0.5, max_tokens=500, mode="free_chat"
+        )
 
     async def free_chat(self, user_text: str, history: Optional[List[Dict]] = None) -> str:
         return (await self.free_chat_with_usage(user_text, history))["text"]
 
-    async def check_essay_with_usage(self, text: str) -> dict[str, Any]:
-        # Plain-text формат: ответ экранируется на стороне хендлера (HTML parse_mode),
-        # поэтому не просим модель возвращать HTML-теги.
-        system = (
-            "Ты — эксперт по английскому языку. Проверь эссе ученика.\n"
-            "Оцени: 1) Грамматика 2) Лексика 3) Стиль и связность 4) Уровень (A1-C2)\n\n"
-            "Дай конкретные советы. Формат (обычный текст, без HTML и markdown):\n"
-            "📊 Оценка уровня: ...\n"
-            "❌ Ошибки: ...\n"
-            "💡 Советы: ..."
-        )
+    async def check_essay_with_usage(
+        self, text: str, *, safety_reminder: bool = False
+    ) -> dict[str, Any]:
+        system = build_system_prompt("essay", safety_reminder=safety_reminder)
         return await self._chat_with_usage(
             [
                 {"role": "system", "content": system},
                 {"role": "user", "content": f"Проверь это эссе:\n\n{text}"},
             ],
-            temperature=0.5,
+            temperature=0.4,
             max_tokens=800,
+            mode="essay",
         )
 
     async def check_essay(self, text: str) -> str:
         return (await self.check_essay_with_usage(text))["text"]
 
     async def roleplay_with_usage(
-        self, scene_prompt: str, user_message: str, history: Optional[List[Dict]] = None
+        self,
+        scene_prompt: str,
+        user_message: str,
+        history: Optional[List[Dict]] = None,
+        *,
+        safety_reminder: bool = False,
     ) -> dict[str, Any]:
-        scene_prompt += (
-            "\n\nОтвечай на языке ученика (любой язык). Твои ответы автоматически "
-            "озвучиваются ботом — никогда не говори, что не умеешь отправлять аудио."
+        system = build_system_prompt(
+            "roleplay", scene_prompt=scene_prompt, safety_reminder=safety_reminder
         )
-        messages = [{"role": "system", "content": scene_prompt}]
+        messages = [{"role": "system", "content": system}]
         if history:
             messages.extend(history)
         messages.append({"role": "user", "content": user_message})
-        return await self._chat_with_usage(messages, temperature=0.7, max_tokens=500)
+        return await self._chat_with_usage(
+            messages, temperature=0.6, max_tokens=500, mode="roleplay"
+        )
 
     async def roleplay(
         self, scene_prompt: str, user_message: str, history: Optional[List[Dict]] = None
@@ -133,11 +138,8 @@ class AIClient:
         return (await self.roleplay_with_usage(scene_prompt, user_message, history))["text"]
 
     async def generate_lesson(self, topic: str, level: str = "A2") -> Optional[Dict]:
-        system = (
-            f"Ты — опытный преподаватель английского. Создай урок на тему «{topic}» "
-            f"для уровня {level}.\n\n"
-            'Верни ТОЛЬКО JSON без объяснений:\n'
-            '{"title":"...","content":"...","tests":[{"question":"...","options":[...],"correct":0,"explanation":"..."}]}'
+        system = build_system_prompt(
+            "lesson", topic=topic, level=level, schema=LEGACY_LESSON_SCHEMA
         )
         try:
             response = await self.chat([

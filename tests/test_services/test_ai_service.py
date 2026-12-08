@@ -34,4 +34,7 @@ async def test_roleplay_includes_learner_context():
     client = FakeAIClient()
     service = AIService(client)
     await service.roleplay("☕ Заказ в кафе", "I'd like a coffee", learner_context="CEFR=C1")
-    assert "CEFR=C1" in client.messages[0][1]
+    _, scene_prompt, user_message, _history = client.messages[0]
+    # Контекст — данные в user-сообщении, а не часть системного сценария.
+    assert "CEFR=C1" in user_message
+    assert "CEFR=C1" not in scene_prompt

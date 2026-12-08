@@ -52,6 +52,10 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E", "F", "I", "W", "UP", "B", "C4", "SIM"]
 
+[tool.ruff.lint.per-file-ignores]
+# Текст системных промптов — не код: переносы строк осмысленны для модели.
+"src/infrastructure/ai/prompts.py" = ["E501"]
+
 [tool.mypy]
 python_version = "3.11"
 strict = true
