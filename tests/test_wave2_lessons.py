@@ -123,6 +123,30 @@ async def test_adaptive_difficulty_by_mastery(uow):
     assert sum(t["difficulty"] == 3 for t in hard) >= sum(t["difficulty"] == 3 for t in easy)
 
 
+async def test_pick_returns_fsm_ready_dicts(uow):
+    """Регрессия: снапшоты вопросов для FSM — plain dict с полями хендлера.
+
+    История бага: `start_test` ждал ORM-объекты (`t.id`, `t.options`) и падал
+    с AttributeError, когда pick_test_questions вернул dict. Снапшот должен
+    быть JSON-сериализуемым (persistent FSM) и хранить корректный индекс.
+    """
+    lesson_id = await _make_lesson(uow)
+    svc = LessonContentService(uow, FakeAI())
+    await svc.ensure_content(lesson_id)
+    picked = await svc.pick_test_questions(lesson_id)
+
+    required = {"id", "lesson_id", "question", "options", "correct", "explanation"}
+    for q in picked:
+        assert isinstance(q, dict)  # именно dict, а не ORM-объект
+        assert required <= q.keys()
+        assert 0 <= q["correct"] < len(q["options"])
+
+    # Снапшот должен пережить JSON-раундтрип persistent-хранилища FSM.
+    restored = json.loads(json.dumps(picked))
+    for original, rehydrated in zip(picked, restored, strict=True):
+        assert rehydrated["options"][rehydrated["correct"]] == original["options"][original["correct"]]
+
+
 async def test_ai_failure_keeps_old_content(uow):
     lesson_id = await _make_lesson(uow)
     svc = LessonContentService(uow, FakeAI(fail=True))

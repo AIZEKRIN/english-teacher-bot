@@ -185,19 +185,11 @@ async def start_test(
         return
 
     await state.set_state(TestFSM.taking_test)
-    # В FSM кладём plain-dict снапшоты: ORM-объекты после JSON-сериализации
-    # персистентного хранилища становятся строками ('str' has no 'options').
-    tests_data = [
-        {
-            "id": t.id,
-            "lesson_id": t.lesson_id,
-            "question": t.question,
-            "options": _parse_options(t.options),
-            "correct": t.correct,
-            "explanation": getattr(t, "explanation", None),
-        }
-        for t in tests
-    ]
+    # pick_test_questions уже возвращает plain-dict снапшоты (варианты ответов
+    # перемешаны) — их и кладём в FSM. Повторная переупаковка из ORM-объектов
+    # здесь падала с 'dict' object has no attribute 'id', а ORM-объекты после
+    # JSON-сериализации persistent-хранилища превращались бы в строки.
+    tests_data = list(tests)
     await state.update_data(
         lesson_id=lesson_id,
         tests=tests_data,
