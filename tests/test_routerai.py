@@ -1,4 +1,4 @@
-"""Тесты Этапа 1: приоритет RouterAI, fallback на Ollama, выбор fast/smart модели."""
+"""Тесты Этапа 1: приоритет RouterAI, резервный провайдер, выбор fast/smart модели."""
 from types import SimpleNamespace
 
 import pytest
@@ -50,7 +50,7 @@ def test_smart_model_optional():
 
 
 @pytest.mark.asyncio
-async def test_routerai_primary_then_ollama_fallback():
+async def test_routerai_primary_then_fallback_fallback():
     calls = []
 
     async def cloud_down(*args, **kwargs):
@@ -58,8 +58,8 @@ async def test_routerai_primary_then_ollama_fallback():
         raise AIProviderError("routerai", "502 bad gateway", status_code=502, retryable=True)
 
     async def local_ok(*args, **kwargs):
-        calls.append("ollama")
-        return AIResult("ok", "ollama", latency_ms=5)
+        calls.append("fallback")
+        return AIResult("ok", "fallback", latency_ms=5)
 
     async def health():
         return True
@@ -68,21 +68,21 @@ async def test_routerai_primary_then_ollama_fallback():
         primary="routerai", fallback_enabled=True, cooldown_seconds=10,
         adapters=[
             ProviderAdapter("routerai", ProviderState(True, True), cloud_down, health),
-            ProviderAdapter("ollama", ProviderState(True, True), local_ok, health),
+            ProviderAdapter("fallback", ProviderState(True, True), local_ok, health),
         ],
     )
     result = await router.chat([], temperature=0.7, max_tokens=100)
-    assert result.provider == "ollama"
-    assert calls == ["routerai", "ollama"]
+    assert result.provider == "fallback"
+    assert calls == ["routerai", "fallback"]
 
 
 @pytest.mark.asyncio
-async def test_routerai_success_skips_ollama():
+async def test_routerai_success_skips_fallback():
     async def cloud_ok(*args, **kwargs):
         return AIResult("fast cloud", "routerai", latency_ms=2)
 
     async def local_should_not_run(*args, **kwargs):
-        raise AssertionError("ollama was called despite healthy routerai")
+        raise AssertionError("fallback was called despite healthy routerai")
 
     async def health():
         return True
@@ -91,7 +91,7 @@ async def test_routerai_success_skips_ollama():
         primary="routerai", fallback_enabled=True, cooldown_seconds=10,
         adapters=[
             ProviderAdapter("routerai", ProviderState(True, True), cloud_ok, health),
-            ProviderAdapter("ollama", ProviderState(True, True), local_should_not_run, health),
+            ProviderAdapter("fallback", ProviderState(True, True), local_should_not_run, health),
         ],
     )
     result = await router.chat([], temperature=0.7, max_tokens=100)
@@ -105,7 +105,7 @@ async def test_unconfigured_routerai_skipped():
         raise AssertionError("unconfigured routerai was called")
 
     async def local_ok(*args, **kwargs):
-        return AIResult("ok", "ollama")
+        return AIResult("ok", "fallback")
 
     async def health():
         return True
@@ -114,8 +114,8 @@ async def test_unconfigured_routerai_skipped():
         primary="routerai", fallback_enabled=True, cooldown_seconds=10,
         adapters=[
             ProviderAdapter("routerai", ProviderState(True, False), should_not_run, health),
-            ProviderAdapter("ollama", ProviderState(True, True), local_ok, health),
+            ProviderAdapter("fallback", ProviderState(True, True), local_ok, health),
         ],
     )
     result = await router.chat([], temperature=0.7, max_tokens=100)
-    assert result.provider == "ollama"
+    assert result.provider == "fallback"

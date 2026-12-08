@@ -1,8 +1,7 @@
 """Быстрая диагностика English Teacher Bot.
 
 Проверяет: БД (init + seed) и RouterAI (ключ + доступность каталога).
-Ollama/Gemini/OpenAI больше не поддерживаются — единственный
-AI-провайдер RouterAI (см. коммит 75b6d49).
+Единственный AI-провайдер бота — RouterAI.
 """
 import asyncio
 

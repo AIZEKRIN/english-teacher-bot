@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = Field(default=30, alias="RATE_LIMIT_PER_MINUTE")
 
     # AI — RouterAI: единственный провайдер (commit 75b6d49).
-    # Ollama/Gemini/OpenAI удалены как неиспользуемые на VPS.
+    # Другие AI-провайдеры не используются.
     # Хостинг в РФ — прокси не нужен и намеренно не наследуется от Telegram/Tor.
     routerai_enabled: bool = Field(default=True, alias="ROUTERAI_ENABLED")
     routerai_api_key: str | None = Field(default=None, alias="ROUTERAI_API_KEY")

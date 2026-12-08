@@ -1,7 +1,6 @@
 """AI facade: единственный провайдер RouterAI (облако, OpenAI-совместимый).
 
-Ollama/Gemini/OpenAI удалены как неиспользуемые на VPS. Роутер сохранён
-для cooldown/billing-логики и статистики; fallback'ов больше нет.
+Роутер сохранён для cooldown/billing-логики и статистики; других провайдеров нет.
 """
 from __future__ import annotations
 

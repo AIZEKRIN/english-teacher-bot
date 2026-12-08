@@ -13,8 +13,8 @@ async def test_router_falls_back_after_provider_error():
         raise AIProviderError("gemini", "403 region", status_code=403, retryable=False)
 
     async def good(*args, **kwargs):
-        calls.append("ollama")
-        return AIResult("ok", "ollama", latency_ms=5)
+        calls.append("fallback")
+        return AIResult("ok", "fallback", latency_ms=5)
 
     async def health():
         return True
@@ -23,12 +23,12 @@ async def test_router_falls_back_after_provider_error():
         primary="gemini", fallback_enabled=True, cooldown_seconds=10,
         adapters=[
             ProviderAdapter("gemini", ProviderState(True, True), bad, health),
-            ProviderAdapter("ollama", ProviderState(True, True), good, health),
+            ProviderAdapter("fallback", ProviderState(True, True), good, health),
         ],
     )
     result = await router.chat([], temperature=.7, max_tokens=10)
     assert result.text == "ok"
-    assert calls == ["gemini", "ollama"]
+    assert calls == ["gemini", "fallback"]
 
 
 @pytest.mark.asyncio
@@ -37,7 +37,7 @@ async def test_router_does_not_use_disabled_provider():
         raise AssertionError("disabled provider was called")
 
     async def good(*args, **kwargs):
-        return AIResult("ok", "ollama")
+        return AIResult("ok", "fallback")
 
     async def health():
         return True
@@ -46,10 +46,10 @@ async def test_router_does_not_use_disabled_provider():
         primary="gemini", fallback_enabled=True, cooldown_seconds=10,
         adapters=[
             ProviderAdapter("gemini", ProviderState(False, True), should_not, health),
-            ProviderAdapter("ollama", ProviderState(True, True), good, health),
+            ProviderAdapter("fallback", ProviderState(True, True), good, health),
         ],
     )
-    assert (await router.chat([], temperature=.7, max_tokens=10)).provider == "ollama"
+    assert (await router.chat([], temperature=.7, max_tokens=10)).provider == "fallback"
 
 
 @pytest.mark.asyncio

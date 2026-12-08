@@ -26,7 +26,6 @@ DEFAULT_PRICES: dict[str, dict[str, float]] = {
     "anthropic/claude-haiku-4.5": {"in": 108.39, "out": 541.96},
     "deepseek/deepseek-chat": {"in": 34.69, "out": 96.47},
     "hexgrad/kokoro-82m": {"in": 107.31, "out": 0.0},  # за символы
-    "ollama": {"in": 0.0, "out": 0.0},  # локальная — бесплатно
 }
 
 TTS_MODELS = {"hexgrad/kokoro-82m"}
