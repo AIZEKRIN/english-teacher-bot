@@ -3,7 +3,7 @@ import json
 import random
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select, or_, func, update
+from sqlalchemy import func, or_, select, update
 
 from src.infrastructure.db.models.duel_orm import DuelORM
 from src.infrastructure.db.models.test_orm import TestORM

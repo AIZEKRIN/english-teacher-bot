@@ -1,9 +1,10 @@
 import asyncio
+
 from sqlalchemy.ext.asyncio import create_async_engine
 
+import src.infrastructure.db.models  # noqa: F401
 from src.infrastructure.config.settings import Settings
 from src.infrastructure.db.base import Base
-import src.infrastructure.db.models  # noqa: F401
 
 
 async def init():

@@ -1,18 +1,17 @@
 import asyncio
 import logging
 
-from aiogram import Bot, Router, F
-from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram import Bot, F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from dishka.integrations.aiogram import FromDishka
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.application.services.duel_service import DuelService
 from src.application.services.user_service import UserService
 from src.application.unit_of_work import UnitOfWork
-from src.presentation.keyboards import main_menu, duel_menu
+from src.presentation.keyboards import duel_menu, main_menu
 
 logger = logging.getLogger(__name__)
 

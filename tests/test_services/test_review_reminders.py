@@ -1,7 +1,6 @@
 """Тесты напоминаний SM-2: агрегация по пользователям + плюрализация."""
 from datetime import datetime, timedelta
 
-
 from src.infrastructure.db.models.vocabulary_orm import VocabularyWordORM
 from src.infrastructure.scheduler.scheduler import _plural_words
 

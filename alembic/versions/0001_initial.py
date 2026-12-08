@@ -1,8 +1,9 @@
 """Initial schema for English Teacher Bot."""
-from alembic import op
-import sqlalchemy as sa
-from src.infrastructure.db.base import Base
+
 import src.infrastructure.db.models  # noqa: F401
+from alembic import op
+from src.infrastructure.db.base import Base
+
 revision="0001_initial"
 down_revision=None
 branch_labels=None

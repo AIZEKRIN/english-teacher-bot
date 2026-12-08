@@ -2,8 +2,9 @@
 
 Идемпотентная миграция в стиле 0002/0004.
 """
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 revision = "0005_monetization"
 down_revision = "0004_admin_moderation"

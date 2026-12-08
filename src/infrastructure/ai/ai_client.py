@@ -7,13 +7,13 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from src.infrastructure.ai.ai_router import AIRouter, ProviderAdapter
 from src.infrastructure.ai.ai_types import ProviderState
 from src.infrastructure.ai.prompts import LEGACY_LESSON_SCHEMA, build_system_prompt
 from src.infrastructure.ai.providers import OpenAICompatibleProvider
-from src.infrastructure.ai.safety import apply_output_guard
+from src.infrastructure.ai.safety import apply_output_guard, wrap_untrusted
 from src.infrastructure.config.settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -48,26 +48,29 @@ class AIClient:
             adapters=adapters,
         )
 
-    async def chat(self, messages: List[Dict[str, Any]], temperature: float = 0.7, max_tokens: int = 500) -> str:
-        if not self._settings.ai_enabled:
-            raise RuntimeError("AI отключён настройкой AI_ENABLED=false")
-        result = await self._router.chat(messages, temperature=temperature, max_tokens=max_tokens)
-        return result.text
-
-    async def _chat_with_usage(
+    async def _request(
         self,
-        messages: List[Dict[str, Any]],
+        messages: list[dict[str, Any]],
+        *,
         temperature: float,
         max_tokens: int,
-        *,
         mode: str = "",
     ) -> dict[str, Any]:
+        """Единственная точка вызова провайдера: здесь применяется output guard.
+
+        Все публичные методы (chat, free_chat, essay, roleplay, уроки) обязаны
+        идти через этот метод. Иначе защита снова станет выборочной: раньше
+        guard стоял только в _chat_with_usage, а chat() и генерация уроков
+        проходили мимо него.
+        """
         if not self._settings.ai_enabled:
             raise RuntimeError("AI отключён настройкой AI_ENABLED=false")
         result = await self._router.chat(
             messages, temperature=temperature, max_tokens=max_tokens
         )
-        text, _flagged = apply_output_guard(result.text, mode=mode)
+        text, flagged = apply_output_guard(result.text, mode=mode)
+        if flagged:
+            logger.warning("AI: ответ заменён output guard (mode=%s)", mode or "-")
         return {
             "text": text,
             "provider": result.provider,
@@ -77,10 +80,35 @@ class AIClient:
             "latency_ms": result.latency_ms,
         }
 
+    async def chat(
+        self,
+        messages: list[dict[str, Any]],
+        temperature: float = 0.7,
+        max_tokens: int = 500,
+        *,
+        mode: str = "",
+    ) -> str:
+        result = await self._request(
+            messages, temperature=temperature, max_tokens=max_tokens, mode=mode
+        )
+        return result["text"]
+
+    async def _chat_with_usage(
+        self,
+        messages: list[dict[str, Any]],
+        temperature: float,
+        max_tokens: int,
+        *,
+        mode: str = "",
+    ) -> dict[str, Any]:
+        return await self._request(
+            messages, temperature=temperature, max_tokens=max_tokens, mode=mode
+        )
+
     async def free_chat_with_usage(
         self,
         user_text: str,
-        history: Optional[List[Dict]] = None,
+        history: list[dict] | None = None,
         *,
         safety_reminder: bool = False,
     ) -> dict[str, Any]:
@@ -93,7 +121,7 @@ class AIClient:
             messages, temperature=0.5, max_tokens=500, mode="free_chat"
         )
 
-    async def free_chat(self, user_text: str, history: Optional[List[Dict]] = None) -> str:
+    async def free_chat(self, user_text: str, history: list[dict] | None = None) -> str:
         return (await self.free_chat_with_usage(user_text, history))["text"]
 
     async def check_essay_with_usage(
@@ -117,7 +145,7 @@ class AIClient:
         self,
         scene_prompt: str,
         user_message: str,
-        history: Optional[List[Dict]] = None,
+        history: list[dict] | None = None,
         *,
         safety_reminder: bool = False,
     ) -> dict[str, Any]:
@@ -133,19 +161,20 @@ class AIClient:
         )
 
     async def roleplay(
-        self, scene_prompt: str, user_message: str, history: Optional[List[Dict]] = None
+        self, scene_prompt: str, user_message: str, history: list[dict] | None = None
     ) -> str:
         return (await self.roleplay_with_usage(scene_prompt, user_message, history))["text"]
 
-    async def generate_lesson(self, topic: str, level: str = "A2") -> Optional[Dict]:
+    async def generate_lesson(self, topic: str, level: str = "A2") -> dict | None:
         system = build_system_prompt(
             "lesson", topic=topic, level=level, schema=LEGACY_LESSON_SCHEMA
         )
         try:
+            safe_topic = wrap_untrusted(topic, "TOPIC", 200)
             response = await self.chat([
                 {"role": "system", "content": system},
-                {"role": "user", "content": f"Создай урок по теме «{topic}» для уровня {level}"},
-            ], temperature=0.7, max_tokens=1500)
+                {"role": "user", "content": f"Создай урок по теме:\n{safe_topic}\nдля уровня {level}"},
+            ], temperature=0.7, max_tokens=1500, mode="lesson")
             start, end = response.find("{"), response.rfind("}") + 1
             if start == -1:
                 raise ValueError("JSON not found")

@@ -1,6 +1,6 @@
 """Доменная логика рангов (чистые функции, без БД и Telegram)."""
 
-from src.infrastructure.config.game_config import RANKS, RANK_EMOJIS
+from src.domain.rank_config import RANK_EMOJIS, RANKS
 
 
 def get_rank_by_xp(xp: int) -> str:

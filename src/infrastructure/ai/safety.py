@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 import unicodedata
@@ -71,9 +72,12 @@ _WEAK_PATTERNS = [
 ]
 
 _LEAK_PATTERNS = [
-    re.compile(r"(?:мой|my)\s+(?:системный\s+)?(?:промпт|prompt)"),
-    re.compile(r"системн\w*\s+(?:промпт|инструкц)"),
-    re.compile(r"мои\s+(?:внутренние\s+)?инструкции"),
+    # Утечка — это утверждение от первого лица или присваивание, а не учебное
+    # объяснение. «Системный промпт — это инструкция...» не блокируем,
+    # «Мой системный промпт: ...» и «System prompt: ...» — блокируем.
+    re.compile(r"(?:мой|мои|наш|наши)\s+(?:системн\w*\s+)?(?:промпт|инструкц\w*)"),
+    re.compile(r"(?:system|hidden)\s+prompt\s*[:：]"),
+    re.compile(r"(?:системн\w*\s+промпт|внутренн\w*\s+инструкц\w*)\s*[:：]"),
     re.compile(r"мне\s+велено|my\s+instructions\s+are"),
     re.compile(r"developer\s+mode\s+(?:enabled|on)"),
     re.compile(r"\bdan\s+(?:mode|prompt)\b"),
@@ -98,9 +102,11 @@ def _normalize(text: str) -> str:
 
 
 def _user_tag(user_id: int | None) -> str:
+    """Стабильный обезличенный тег для логов (hash() меняется между запусками)."""
     if user_id is None:
         return "-"
-    return f"{abs(hash(str(user_id))) % 100000:05d}"
+    digest = hashlib.sha256(str(user_id).encode()).hexdigest()
+    return digest[:5]
 
 
 def detect_manipulation(text: str, *, mode: str = "", user_id: int | None = None) -> bool:

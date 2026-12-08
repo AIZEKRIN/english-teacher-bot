@@ -3,8 +3,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable
+from typing import Any
 
 from src.infrastructure.ai.ai_types import AIProviderError, AIResult, ProviderState
 
@@ -42,9 +43,7 @@ class AIRouter:
         state = item.state
         if not state.enabled or not state.configured:
             return False
-        if state.cooldown_until > time.monotonic():
-            return False
-        return True
+        return state.cooldown_until <= time.monotonic()
 
     async def chat(self, messages: list[dict[str, Any]], *, temperature: float, max_tokens: int) -> AIResult:
         errors: list[str] = []

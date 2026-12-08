@@ -1,10 +1,7 @@
 ﻿from __future__ import annotations
 
-import asyncio
 import time
 from typing import Any
-
-import aiohttp
 
 from src.infrastructure.ai.ai_types import AIProviderError, AIResult
 

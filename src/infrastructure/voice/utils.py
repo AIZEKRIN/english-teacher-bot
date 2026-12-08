@@ -18,7 +18,7 @@ async def _run_ffmpeg(*args: str, timeout: int = 60) -> bool:
         )
         try:
             _, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             proc.kill()
             logger.error("ffmpeg timeout")
             return False

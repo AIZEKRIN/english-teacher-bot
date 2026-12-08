@@ -2,7 +2,6 @@
 import json
 from datetime import UTC, datetime, timedelta
 
-
 from src.application.services.progress_service import ProgressService, _as_utc
 from src.infrastructure.db.models.knowledge_node_orm import KnowledgeNodeORM
 from src.infrastructure.db.models.learner_knowledge_orm import LearnerKnowledgeORM

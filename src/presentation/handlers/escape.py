@@ -1,14 +1,14 @@
 """Escape Room: грамматическая тюрьма."""
 import difflib
 
-from aiogram import Router, F
-from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-
-from src.presentation.keyboards import main_menu
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from dishka.integrations.aiogram import FromDishka
+
 from src.application.services.user_service import UserService
+from src.presentation.keyboards import main_menu
 
 router = Router(name="escape")
 

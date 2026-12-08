@@ -1,13 +1,34 @@
 #!/bin/bash
 # ═══════════════════════════════════════════════
-# Обновление бота на сервере: pull → build → restart → health-check → авто-откат.
-# Использование: bash update.sh   (или по cron каждые 5 минут)
+# Обновление бота на сервере: pull → backup → build → restart → health → авто-откат.
+# Запуск вручную: bash update.sh
+# Пример cron (раз в 5 минут): */5 * * * * cd /root/english-teacher-bot && bash update.sh >> logs/update.log 2>&1
+#
+# Compose-файл выбирается по DATABASE_URL из .env:
+#   postgres* → docker-compose.prod.yml
+#   иначе     → docker-compose.yml (SQLite)
+# Можно переопределить: COMPOSE_FILE=docker-compose.prod.yml bash update.sh
 # ═══════════════════════════════════════════════
 set -u
 cd "$(dirname "$0")"
 
 LOG_TAG="[update]"
-HEALTH_URL="http://localhost:8080/health"
+HEALTH_PORT="${HEALTH_PORT:-8080}"
+HEALTH_URL="${HEALTH_URL:-http://localhost:${HEALTH_PORT}/health}"
+
+if [ -z "${COMPOSE_FILE:-}" ]; then
+    DB_URL=$(grep -E '^[[:space:]]*DATABASE_URL=' .env 2>/dev/null | tail -n1 | cut -d= -f2-)
+    case "$DB_URL" in
+        postgres*) COMPOSE_FILE="docker-compose.prod.yml" ;;
+        *)         COMPOSE_FILE="docker-compose.yml" ;;
+    esac
+fi
+if [ ! -f "$COMPOSE_FILE" ]; then
+    echo "$LOG_TAG ABORT: compose file not found: $COMPOSE_FILE"
+    exit 1
+fi
+compose() { docker compose -f "$COMPOSE_FILE" "$@"; }
+echo "$LOG_TAG compose file: $COMPOSE_FILE"
 
 prev_commit=$(git rev-parse HEAD)
 git fetch origin main --quiet || { echo "$LOG_TAG fetch failed"; exit 1; }
@@ -43,16 +64,16 @@ fi
 
 git reset --hard origin/main --quiet
 
-if ! docker compose up -d --build; then
+if ! compose up -d --build; then
     echo "$LOG_TAG build failed, rolling back to $prev_commit"
     git reset --hard "$prev_commit" --quiet
-    docker compose up -d --build
+    compose up -d --build
     exit 1
 fi
 
 # Ждём подъёма health до 90 секунд.
 ok=0
-for i in $(seq 1 18); do
+for _ in $(seq 1 18); do
     sleep 5
     if curl -fsS "$HEALTH_URL" >/dev/null 2>&1; then ok=1; break; fi
 done
@@ -60,7 +81,7 @@ done
 if [ "$ok" != "1" ]; then
     echo "$LOG_TAG health check FAILED after update, rolling back to $prev_commit"
     git reset --hard "$prev_commit" --quiet
-    docker compose up -d --build
+    compose up -d --build
     exit 1
 fi
 

@@ -1,6 +1,7 @@
 """Product upgrade: content metadata, durable duel deadlines, memory and AI usage."""
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 revision = "0002_product_upgrade"
 down_revision = "0001_initial"

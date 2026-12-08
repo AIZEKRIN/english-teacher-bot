@@ -1,0 +1,12 @@
+[Unit]
+Description=English Teacher Bot update (git pull + docker compose rebuild)
+Documentation=file:///root/english-teacher-bot/DEPLOY.md
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Если проект лежит в другом каталоге — поменяй APP_DIR.
+Environment=APP_DIR=/root/english-teacher-bot
+ExecStart=/bin/bash -lc 'cd "$APP_DIR" && exec bash update.sh'
+TimeoutStartSec=15min

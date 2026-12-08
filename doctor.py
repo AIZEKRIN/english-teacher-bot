@@ -43,6 +43,15 @@ async def main() -> None:
         except Exception as exc:
             print(f"RouterAI catalog: OFF ({type(exc).__name__}: {exc})")
 
+    # Health endpoint: подтверждает, что бот реально запущен и отвечает.
+    health_url = f"http://127.0.0.1:{settings.health_port}/health"
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(health_url, timeout=aiohttp.ClientTimeout(total=3)) as r:
+                print(f"Health endpoint: HTTP {r.status} ({health_url})")
+    except Exception as exc:
+        print(f"Health endpoint: OFF ({type(exc).__name__}) — бот не запущен? ({health_url})")
+
     await engine.dispose()
     print("Doctor finished.")
 

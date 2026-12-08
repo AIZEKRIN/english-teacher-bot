@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from src.application.services.ai_pricing_service import AIPricingService, DEFAULT_PRICES
+from src.application.services.ai_pricing_service import AIPricingService
 from src.application.services.ai_service import AIService
 from src.infrastructure.config.settings import Settings
 
@@ -75,7 +75,8 @@ async def test_totals_aggregation(uow):
 async def test_prices_cache_roundtrip(uow):
     pricing = AIPricingService(uow)
     async with uow:
-        import json, time
+        import json
+        import time
         await uow.app_settings.set("ai_prices_json", json.dumps({
             "ts": time.time(), "prices": {"openai/gpt-4o-mini": {"in": 10.0, "out": 20.0}},
         }))

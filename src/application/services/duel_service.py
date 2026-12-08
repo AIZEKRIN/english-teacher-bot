@@ -131,91 +131,90 @@ class DuelService:
         в одной транзакции: конкурентные ответы не дают двойного финиша/XP
         и не «теряют» переход к следующему вопросу.
         """
-        async with _duel_lock(duel_id):
-            async with self._uow:
-                duel = await self._uow.duels.get_by_id(duel_id)
-                if not duel:
-                    return {"error": "Дуэль не найдена"}
-                if duel.status != "active":
-                    return {"error": "Дуэль уже завершена"}
-                if user_id not in (duel.player1_id, duel.player2_id):
-                    return {"error": "Ты не участник этой дуэли"}
+        async with _duel_lock(duel_id), self._uow:
+            duel = await self._uow.duels.get_by_id(duel_id)
+            if not duel:
+                return {"error": "Дуэль не найдена"}
+            if duel.status != "active":
+                return {"error": "Дуэль уже завершена"}
+            if user_id not in (duel.player1_id, duel.player2_id):
+                return {"error": "Ты не участник этой дуэли"}
 
-                is_p1 = (user_id == duel.player1_id)
-                my_answers = list(duel.p1_answers if is_p1 else duel.p2_answers)
-                opp_answers = list(duel.p2_answers if is_p1 else duel.p1_answers)
-                total = len(duel.questions)
+            is_p1 = (user_id == duel.player1_id)
+            my_answers = list(duel.p1_answers if is_p1 else duel.p2_answers)
+            opp_answers = list(duel.p2_answers if is_p1 else duel.p1_answers)
+            total = len(duel.questions)
 
-                # Антидубль: принимаем только ответ на текущий вопрос
-                if question_num != len(my_answers):
-                    return {"error": "Этот вопрос уже пройден"}
-                if not 0 <= question_num < total:
-                    return {"error": "Некорректный номер вопроса"}
+            # Антидубль: принимаем только ответ на текущий вопрос
+            if question_num != len(my_answers):
+                return {"error": "Этот вопрос уже пройден"}
+            if not 0 <= question_num < total:
+                return {"error": "Некорректный номер вопроса"}
 
-                correct = answer_idx == duel.questions[question_num]["correct"]
-                my_score = duel.p1_score if is_p1 else duel.p2_score
-                if correct:
-                    my_score += 1
+            correct = answer_idx == duel.questions[question_num]["correct"]
+            my_score = duel.p1_score if is_p1 else duel.p2_score
+            if correct:
+                my_score += 1
 
-                if is_p1:
-                    duel.p1_answers = my_answers + [answer_idx]
-                    duel.p1_score = my_score
+            if is_p1:
+                duel.p1_answers = my_answers + [answer_idx]
+                duel.p1_score = my_score
+            else:
+                duel.p2_answers = my_answers + [answer_idx]
+                duel.p2_score = my_score
+
+            my_done = len(my_answers) + 1 >= total
+            opp_done = len(opp_answers) >= total
+
+            result = {
+                "correct": correct,
+                "correct_answer": duel.questions[question_num]["options"][
+                    duel.questions[question_num]["correct"]
+                ],
+                "explanation": duel.questions[question_num].get("explanation"),
+                "my_score": my_score,
+                "question_num": question_num,
+                "total": total,
+                "my_done": my_done,
+                "opponent_done": opp_done,
+                "both_answered_current": len(my_answers) + 1 == len(opp_answers),
+                "finished": my_done and opp_done,
+                "opponent_id": duel.player2_id if is_p1 else duel.player1_id,
+                "player1_id": duel.player1_id,
+                "player2_id": duel.player2_id,
+            }
+
+            logger.info(
+                "DUEL: ответ в дуэли #%d, вопрос %d/%d, игрок %d: %s",
+                duel_id, question_num + 1, total, user_id,
+                "верно" if correct else "неверно",
+            )
+
+            if result["finished"]:
+                p1 = duel.p1_score
+                p2 = duel.p2_score
+                if p1 > p2:
+                    winner = duel.player1_id
+                elif p2 > p1:
+                    winner = duel.player2_id
                 else:
-                    duel.p2_answers = my_answers + [answer_idx]
-                    duel.p2_score = my_score
+                    winner = None
 
-                my_done = len(my_answers) + 1 >= total
-                opp_done = len(opp_answers) >= total
+                # Финиш в той же транзакции: второй конкурентный ответ
+                # увидит status='finished' и не начислит XP повторно.
+                duel.status = "finished"
+                duel.winner_id = winner
+                duel.finished_at = datetime.now(UTC)
 
-                result = {
-                    "correct": correct,
-                    "correct_answer": duel.questions[question_num]["options"][
-                        duel.questions[question_num]["correct"]
-                    ],
-                    "explanation": duel.questions[question_num].get("explanation"),
-                    "my_score": my_score,
-                    "question_num": question_num,
-                    "total": total,
-                    "my_done": my_done,
-                    "opponent_done": opp_done,
-                    "both_answered_current": len(my_answers) + 1 == len(opp_answers),
-                    "finished": my_done and opp_done,
-                    "opponent_id": duel.player2_id if is_p1 else duel.player1_id,
-                    "player1_id": duel.player1_id,
-                    "player2_id": duel.player2_id,
-                }
+                result["winner_id"] = winner
+                result["p1_score"] = p1
+                result["p2_score"] = p2
+                logger.info("DUEL: дуэль #%d завершена, счёт %d:%d", duel_id, p1, p2)
+            elif result["both_answered_current"]:
+                duel.current_question = question_num + 1
+                duel.question_deadline_at = None
 
-                logger.info(
-                    "DUEL: ответ в дуэли #%d, вопрос %d/%d, игрок %d: %s",
-                    duel_id, question_num + 1, total, user_id,
-                    "верно" if correct else "неверно",
-                )
-
-                if result["finished"]:
-                    p1 = duel.p1_score
-                    p2 = duel.p2_score
-                    if p1 > p2:
-                        winner = duel.player1_id
-                    elif p2 > p1:
-                        winner = duel.player2_id
-                    else:
-                        winner = None
-
-                    # Финиш в той же транзакции: второй конкурентный ответ
-                    # увидит status='finished' и не начислит XP повторно.
-                    duel.status = "finished"
-                    duel.winner_id = winner
-                    duel.finished_at = datetime.now(UTC)
-
-                    result["winner_id"] = winner
-                    result["p1_score"] = p1
-                    result["p2_score"] = p2
-                    logger.info("DUEL: дуэль #%d завершена, счёт %d:%d", duel_id, p1, p2)
-                elif result["both_answered_current"]:
-                    duel.current_question = question_num + 1
-                    duel.question_deadline_at = None
-
-                return result
+            return result
 
     # ═══════════════════════════════════════════
     # Таймер (Шаг D)
@@ -227,60 +226,59 @@ class DuelService:
         Блокировка та же, что у submit_answer: таймер не может завершить
         дуэль одновременно с ответом игрока.
         """
-        async with _duel_lock(duel_id):
-            async with self._uow:
-                duel = await self._uow.duels.get_by_id(duel_id)
-                if not duel or duel.status != "active":
-                    return {"changed": False}
-                if q_num >= len(duel.questions):
-                    return {"changed": False}
-                # Оба уже ответили — таймер устарел, ничего не делаем
-                if len(duel.p1_answers) > q_num and len(duel.p2_answers) > q_num:
-                    return {"changed": False}
+        async with _duel_lock(duel_id), self._uow:
+            duel = await self._uow.duels.get_by_id(duel_id)
+            if not duel or duel.status != "active":
+                return {"changed": False}
+            if q_num >= len(duel.questions):
+                return {"changed": False}
+            # Оба уже ответили — таймер устарел, ничего не делаем
+            if len(duel.p1_answers) > q_num and len(duel.p2_answers) > q_num:
+                return {"changed": False}
 
-                question = duel.questions[q_num]
-                correct_answer = question["options"][question["correct"]]
+            question = duel.questions[q_num]
+            correct_answer = question["options"][question["correct"]]
 
-                timed_out: list[int] = []
-                if len(duel.p1_answers) <= q_num:
-                    duel.p1_answers = list(duel.p1_answers) + [-1]
-                    if duel.player1_id:
-                        timed_out.append(duel.player1_id)
-                if len(duel.p2_answers) <= q_num:
-                    duel.p2_answers = list(duel.p2_answers) + [-1]
-                    if duel.player2_id:
-                        timed_out.append(duel.player2_id)
+            timed_out: list[int] = []
+            if len(duel.p1_answers) <= q_num:
+                duel.p1_answers = list(duel.p1_answers) + [-1]
+                if duel.player1_id:
+                    timed_out.append(duel.player1_id)
+            if len(duel.p2_answers) <= q_num:
+                duel.p2_answers = list(duel.p2_answers) + [-1]
+                if duel.player2_id:
+                    timed_out.append(duel.player2_id)
 
-                total = len(duel.questions)
-                finished = len(duel.p1_answers) >= total and len(duel.p2_answers) >= total
+            total = len(duel.questions)
+            finished = len(duel.p1_answers) >= total and len(duel.p2_answers) >= total
 
-                result = {
-                    "changed": True,
-                    "timed_out": timed_out,
-                    "correct_answer": correct_answer,
-                    "finished": finished,
-                    "player1_id": duel.player1_id,
-                    "player2_id": duel.player2_id,
-                    "p1_score": duel.p1_score,
-                    "p2_score": duel.p2_score,
-                    "winner_id": None,
-                }
+            result = {
+                "changed": True,
+                "timed_out": timed_out,
+                "correct_answer": correct_answer,
+                "finished": finished,
+                "player1_id": duel.player1_id,
+                "player2_id": duel.player2_id,
+                "p1_score": duel.p1_score,
+                "p2_score": duel.p2_score,
+                "winner_id": None,
+            }
 
-                if finished:
-                    p1, p2 = duel.p1_score, duel.p2_score
-                    if p1 > p2:
-                        winner = duel.player1_id
-                    elif p2 > p1:
-                        winner = duel.player2_id
-                    else:
-                        winner = None
-                    duel.status = "finished"
-                    duel.winner_id = winner
-                    duel.finished_at = datetime.now(UTC)
-                    result["winner_id"] = winner
-                    logger.info("DUEL: дуэль #%d завершена по таймеру", duel_id)
+            if finished:
+                p1, p2 = duel.p1_score, duel.p2_score
+                if p1 > p2:
+                    winner = duel.player1_id
+                elif p2 > p1:
+                    winner = duel.player2_id
+                else:
+                    winner = None
+                duel.status = "finished"
+                duel.winner_id = winner
+                duel.finished_at = datetime.now(UTC)
+                result["winner_id"] = winner
+                logger.info("DUEL: дуэль #%d завершена по таймеру", duel_id)
 
-                return result
+            return result
 
     # ═══════════════════════════════════════════
     # Сдача / завершение

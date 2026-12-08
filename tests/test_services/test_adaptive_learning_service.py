@@ -1,10 +1,10 @@
 import pytest
 
-from src.infrastructure.db.models.lesson_orm import LessonORM
 from src.application.services.adaptive_learning_service import (
     AdaptiveLearningService,
 )
 from src.application.unit_of_work import UnitOfWork
+from src.infrastructure.db.models.lesson_orm import LessonORM
 
 
 @pytest.mark.asyncio

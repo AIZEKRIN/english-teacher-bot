@@ -398,11 +398,11 @@ async def send_review_reminders(bot: Bot, session_factory) -> None:
 async def recover_duels(bot: Bot, session_factory) -> None:
     """Восстанавливает таймеры активных дуэлей после рестарта процесса."""
     async with session_factory() as session:
-        from src.application.unit_of_work import UnitOfWork
         from src.application.services.duel_service import DuelService
+        from src.application.unit_of_work import UnitOfWork
         service=DuelService(UnitOfWork(session))
         expired=await service.recover_expired()
-    from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+    from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
     for item in expired:
         if item["finished"]:
             for uid in (item["player1_id"],item["player2_id"]):

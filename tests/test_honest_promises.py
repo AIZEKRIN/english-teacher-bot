@@ -14,7 +14,7 @@ async def test_tournament_finish_awards_winner_once(uow, user_service):
     await user_service.register(200, "other", "Other")
     svc = TournamentService(uow)
     # Создаём турнир и истёкший срок.
-    view = await svc.get_view(100)
+    await svc.get_view(100)
     await svc.add_score(100, 300)
     await svc.add_score(200, 100)
     async with uow:

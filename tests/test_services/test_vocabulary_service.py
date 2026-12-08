@@ -6,7 +6,6 @@ from sqlalchemy import select
 
 from src.infrastructure.db.models.vocabulary_orm import VocabularyWordORM
 
-
 pytestmark = pytest.mark.asyncio
 
 

@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
+
 from src.application.services.adaptive_learning_service import AdaptiveLearningService
-from src.application.services.duel_service import DuelService
+
 
 def test_adaptive_skill_mapping():
     assert AdaptiveLearningService._skill("Грамматика") == "grammar"

@@ -1,8 +1,8 @@
 import asyncio
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
+
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from src.infrastructure.config.settings import Settings
-from src.infrastructure.db.base import Base
 from src.infrastructure.db.models import LessonORM
 
 

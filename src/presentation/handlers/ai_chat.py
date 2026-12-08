@@ -4,11 +4,10 @@ import os
 import tempfile
 from html import escape as html_escape
 
-from aiogram import Router, F
-from aiogram.types import Message, FSInputFile
+from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-
+from aiogram.types import FSInputFile, Message
 from dishka.integrations.aiogram import FromDishka
 
 from src.application.services.ai_service import AIService
@@ -16,7 +15,7 @@ from src.application.services.user_service import UserService
 from src.infrastructure.voice.stt_service import STTService
 from src.infrastructure.voice.tts_service import TTSService
 from src.infrastructure.voice.utils import to_wav_16k
-from src.presentation.keyboards import main_menu, ai_menu, roleplay_menu, back_to_ai_menu_kb
+from src.presentation.keyboards import ai_menu, back_to_ai_menu_kb, main_menu, roleplay_menu
 
 logger = logging.getLogger(__name__)
 router = Router(name="ai_chat")
@@ -64,7 +63,7 @@ async def _call_ai(coro, message: Message) -> str | None:
     """Вызвать ИИ с таймаутом. None — если не дождались."""
     try:
         return await asyncio.wait_for(coro, timeout=AI_TIMEOUT)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         await message.answer(
             "⏳ <b>ИИ думает слишком долго</b> (>3 мин).\n\n"
             "Попробуй ещё раз или переформулируй вопрос покороче.",

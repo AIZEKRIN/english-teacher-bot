@@ -1,16 +1,15 @@
 from html import escape as html_escape
 
-from aiogram import Router, F
-from aiogram.types import CallbackQuery, Message
+from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-
+from aiogram.types import CallbackQuery, Message
 from dishka.integrations.aiogram import FromDishka
 
-from src.application.services.vocabulary_service import VocabularyService
 from src.application.services.adaptive_learning_service import AdaptiveLearningService
 from src.application.services.user_service import UserService
-from src.presentation.keyboards import main_menu, vocab_menu, add_word_keyboard, quality_keyboard
+from src.application.services.vocabulary_service import VocabularyService
+from src.presentation.keyboards import add_word_keyboard, main_menu, quality_keyboard, vocab_menu
 
 router = Router(name="vocabulary")
 

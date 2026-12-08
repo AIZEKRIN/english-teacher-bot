@@ -1,8 +1,8 @@
 """Тесты Волны 3: сравнение произношения, оценки, подбор фраз."""
 from src.application.services.pronunciation_service import (
+    PRONUNCIATION_PHRASES,
     compare_pronunciation,
     pick_phrase,
-    PRONUNCIATION_PHRASES,
 )
 
 

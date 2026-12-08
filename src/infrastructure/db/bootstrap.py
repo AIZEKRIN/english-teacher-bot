@@ -1,10 +1,9 @@
 """Безопасное заполнение минимального набора контента для первого запуска."""
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
-from src.infrastructure.db.models import LessonORM, TestORM
 from seed_tests import DEMO_TESTS
-
+from src.infrastructure.db.models import LessonORM, TestORM
 
 DEFAULT_LESSONS = [
     ('Greetings & introductions', 'Natural ways to greet, introduce yourself and ask names.', 'A1', 'vocabulary', 'greetings', 1),
@@ -39,13 +38,12 @@ async def ensure_seed_content(engine: AsyncEngine) -> dict[str, int]:
     factory = async_sessionmaker(engine, expire_on_commit=False)
     async with factory() as session:
         existing_lessons = list((await session.execute(select(LessonORM))).scalars().all())
-        existing_levels = {lesson.level for lesson in existing_lessons}
         existing_titles = {lesson.title for lesson in existing_lessons}
         missing = [item for item in DEFAULT_LESSONS if item[0] not in existing_titles]
         if missing:
             session.add_all([
-                LessonORM(title=t, content=c, level=l, category=sk, skill=sk, topic=topic, difficulty=d, order_num=i+1)
-                for i, (t, c, l, sk, topic, d) in enumerate(missing)
+                LessonORM(title=t, content=c, level=level, category=sk, skill=sk, topic=topic, difficulty=d, order_num=i+1)
+                for i, (t, c, level, sk, topic, d) in enumerate(missing)
             ])
             await session.flush()
         lesson_count = await session.scalar(select(func.count(LessonORM.id))) or 0

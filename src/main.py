@@ -6,9 +6,8 @@
 и установи: pip install aiohttp-socks
 """
 import asyncio
+import contextlib
 import logging
-import signal
-import sys
 
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
@@ -19,19 +18,24 @@ from dishka.integrations.aiogram import setup_dishka
 from dotenv import load_dotenv
 
 from src.infrastructure.config.settings import Settings
-from src.infrastructure.db.session import create_engine, create_session_factory, init_db, ensure_schema
 from src.infrastructure.db.bootstrap import ensure_seed_content
+from src.infrastructure.db.session import (
+    create_engine,
+    create_session_factory,
+    ensure_schema,
+    init_db,
+)
 from src.infrastructure.di.container import build_container
+from src.infrastructure.health import start_health_server
 from src.infrastructure.logging_setup import setup_logging
 from src.infrastructure.scheduler.scheduler import create_scheduler
 from src.presentation.handlers import get_routers
-from src.infrastructure.health import start_health_server
 from src.presentation.middlewares import (
     GlobalErrorMiddleware,
-    NetworkRetryMiddleware,
-    RegistrationMiddleware,
     LoggingMiddleware,
+    NetworkRetryMiddleware,
     RateLimitMiddleware,
+    RegistrationMiddleware,
 )
 
 logger = logging.getLogger(__name__)
@@ -46,11 +50,6 @@ def _build_session(proxy_url: str | None) -> AiohttpSession:
         return AiohttpSession(proxy=proxy_url)
     logger.info("🌐 Прямое подключение (без прокси)")
     return AiohttpSession()
-
-
-def _signal_handler(sig, frame):
-    logger.info("📡 Получен сигнал %s, завершаем работу...", sig)
-    sys.exit(0)
 
 
 def _is_proxy_error(exc: BaseException) -> bool:
@@ -100,10 +99,6 @@ async def _start_with_retry(bot: Bot, dp: Dispatcher, max_attempts: int = 5, pro
 
 async def main() -> None:
     setup_logging(logging.INFO)
-
-    signal.signal(signal.SIGINT, _signal_handler)
-    if hasattr(signal, "SIGTERM"):
-        signal.signal(signal.SIGTERM, _signal_handler)
 
     settings = Settings()
 
@@ -217,14 +212,10 @@ async def main() -> None:
             logger.info("⏰ Планировщик остановлен")
         except Exception as e:
             logger.warning("⚠️ Ошибка остановки планировщика: %s", e)
-        try:
+        with contextlib.suppress(Exception):
             await health_runner.cleanup()
-        except Exception:
-            pass
-        try:
+        with contextlib.suppress(Exception):
             await bot.session.close()
-        except Exception:
-            pass
         await engine.dispose()
         await container.close()
 

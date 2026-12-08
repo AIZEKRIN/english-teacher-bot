@@ -1,7 +1,10 @@
 from datetime import datetime
-from sqlalchemy import ForeignKey, Integer, DateTime, Float, String, func
+
+from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column
+
 from src.infrastructure.db.base import Base
+
 
 class AIUsageORM(Base):
     __tablename__ = "ai_usage"

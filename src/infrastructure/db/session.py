@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator
 
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -7,9 +8,9 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+import src.infrastructure.db.models  # noqa: F401
 from src.infrastructure.config.settings import Settings
 from src.infrastructure.db.base import Base
-import src.infrastructure.db.models  # noqa: F401
 
 
 def create_engine(settings: Settings) -> AsyncEngine:
@@ -17,7 +18,21 @@ def create_engine(settings: Settings) -> AsyncEngine:
     kwargs = {"pool_pre_ping": True, "echo": False}
     if settings.database_url.startswith("sqlite"):
         # SQLite does not support QueuePool sizing arguments.
-        return create_async_engine(settings.database_url, **kwargs)
+        engine = create_async_engine(settings.database_url, **kwargs)
+
+        @event.listens_for(engine.sync_engine, "connect")
+        def _set_sqlite_pragmas(dbapi_connection, _connection_record) -> None:
+            # WAL + busy_timeout: без них фоновый планировщик и хендлеры
+            # периодически ловят «database is locked» на одном файле.
+            cursor = dbapi_connection.cursor()
+            try:
+                cursor.execute("PRAGMA journal_mode=WAL")
+                cursor.execute("PRAGMA busy_timeout=5000")
+                cursor.execute("PRAGMA foreign_keys=ON")
+            finally:
+                cursor.close()
+
+        return engine
     return create_async_engine(
         settings.database_url,
         pool_size=20,

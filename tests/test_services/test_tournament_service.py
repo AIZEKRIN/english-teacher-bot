@@ -1,7 +1,6 @@
 """Тесты TournamentService: get_view, add_score."""
 import pytest
 
-
 pytestmark = pytest.mark.asyncio
 
 

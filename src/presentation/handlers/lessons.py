@@ -1,15 +1,20 @@
 import json
 from html import escape
 
-from aiogram import Router, F
-from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from dishka.integrations.aiogram import FromDishka
 
-from src.application.services import LessonService, UserService, AssessmentService, AdaptiveLearningService
-from src.application.services.lesson_content_service import LessonContentService
+from src.application.services import (
+    AdaptiveLearningService,
+    AssessmentService,
+    LessonService,
+    UserService,
+)
 from src.application.services.lesson_ai import explain_mistake
+from src.application.services.lesson_content_service import LessonContentService
 from src.infrastructure.ai.ai_client import AIClient
 
 router = Router(name="lessons")

@@ -3,9 +3,6 @@ from unittest.mock import patch
 
 import pytest
 
-from src.infrastructure.db.models.duel_orm import DuelORM
-
-
 pytestmark = pytest.mark.asyncio
 
 

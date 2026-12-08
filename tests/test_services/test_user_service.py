@@ -5,7 +5,6 @@ import pytest
 
 from src.domain.ranks import get_rank_by_xp
 
-
 pytestmark = pytest.mark.asyncio
 
 

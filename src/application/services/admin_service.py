@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 
@@ -11,9 +11,9 @@ from src.infrastructure.db.models.ai_usage_orm import AIUsageORM
 from src.infrastructure.db.models.duel_orm import DuelORM
 from src.infrastructure.db.models.lesson_orm import LessonORM
 from src.infrastructure.db.models.test_orm import TestORM
+from src.infrastructure.db.models.user_mistake_orm import UserMistakeORM
 from src.infrastructure.db.models.user_orm import UserORM
 from src.infrastructure.db.models.user_progress_orm import UserProgressORM
-from src.infrastructure.db.models.user_mistake_orm import UserMistakeORM
 from src.infrastructure.db.models.vocabulary_orm import VocabularyWordORM
 from src.infrastructure.scheduler.scheduler import get_scheduler_snapshot
 
@@ -28,7 +28,7 @@ class AdminService:
 
     async def snapshot(self) -> dict:
         session = self._uow._session
-        today = datetime.now(timezone.utc).date()
+        today = datetime.now(UTC).date()
 
         async def count(model) -> int:
             result = await session.execute(select(func.count()).select_from(model))
@@ -75,14 +75,14 @@ class AdminService:
         """Расходы на ИИ: сегодня / 7 дней / 30 дней / всё время."""
         from datetime import timedelta
 
-        now = datetime.now(timezone.utc)
-        today_start = datetime(now.year, now.month, now.day, tzinfo=timezone.utc)
+        now = datetime.now(UTC)
+        today_start = datetime(now.year, now.month, now.day, tzinfo=UTC)
         repo = self._uow.ai_usage
         return {
             "today": await repo.totals_since(today_start),
             "week": await repo.totals_since(now - timedelta(days=7)),
             "month": await repo.totals_since(now - timedelta(days=30)),
-            "all": await repo.totals_since(datetime(2000, 1, 1, tzinfo=timezone.utc)),
+            "all": await repo.totals_since(datetime(2000, 1, 1, tzinfo=UTC)),
         }
 
     async def recent_audit(self, limit: int = 15) -> list:

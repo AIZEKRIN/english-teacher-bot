@@ -64,7 +64,7 @@ def compare_pronunciation(expected: str, recognized: str) -> PronunciationResult
             good.extend(exp_words[i1:i2])
             matched_points += i2 - i1
         elif tag == "replace":
-            for e, r in zip(exp_words[i1:i2], rec_words[j1:j2]):
+            for e, r in zip(exp_words[i1:i2], rec_words[j1:j2], strict=False):
                 ratio = difflib.SequenceMatcher(None, e, r).ratio()
                 if ratio >= 0.8:
                     good.append(e)
@@ -79,7 +79,6 @@ def compare_pronunciation(expected: str, recognized: str) -> PronunciationResult
             missed.extend(exp_words[i1:i2])
         # insert — лишние слова: небольшой штраф через знаменатель ниже
 
-    extra = max(0, len(rec_words) - len(exp_words))
     denom = max(len(exp_words), len(rec_words)) or 1
     raw = matched_points / denom
     score = max(0, min(10, round(raw * 10)))

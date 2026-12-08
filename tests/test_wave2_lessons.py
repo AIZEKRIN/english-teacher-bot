@@ -3,10 +3,9 @@ import json
 
 import pytest
 
-from src.application.services.lesson_ai import validate_lesson_payload, _extract_json
+from src.application.services.lesson_ai import _extract_json, validate_lesson_payload
 from src.application.services.lesson_content_service import LessonContentService
 from src.infrastructure.db.models.lesson_orm import LessonORM
-from src.infrastructure.db.models.test_orm import TestORM
 
 
 def _payload(n_questions=10):
@@ -26,7 +25,7 @@ class FakeAI:
         self._payload = payload or _payload()
         self._fail = fail
 
-    async def chat(self, messages, temperature=0.7, max_tokens=500):
+    async def chat(self, messages, temperature=0.7, max_tokens=500, **kwargs):
         self.calls += 1
         if self._fail:
             raise RuntimeError("AI down")

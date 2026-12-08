@@ -1,6 +1,8 @@
 services:
   bot:
     build: .
+    init: true
+    stop_grace_period: 30s
     restart: unless-stopped
     env_file: .env
     environment:
@@ -10,8 +12,11 @@ services:
       HEALTH_PORT: 8080
     depends_on:
       postgres: {condition: service_healthy}
-    ports: ["8080:8080"]
+    ports: ["${HEALTH_BIND:-127.0.0.1}:8080:8080"]
     volumes: ["./backups:/app/backups"]
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -25,6 +30,9 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
   backup:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -34,5 +42,8 @@ services:
     volumes: ["./backups:/backups"]
     entrypoint: ["/bin/sh","-c"]
     command: ["while true; do pg_dump -h postgres -U english -d english > /backups/english-$$(date +%Y%m%d-%H%M%S).sql && find /backups -type f -mtime +7 -delete; sleep 86400; done"]
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
 volumes:
   postgres_data:

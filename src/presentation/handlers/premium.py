@@ -8,8 +8,8 @@ from aiogram import F, Router
 from aiogram.types import LabeledPrice, Message, PreCheckoutQuery
 from dishka.integrations.aiogram import FromDishka
 
-from src.application.services.premium_service import PremiumService
 from src.application.services.champions_league_service import ChampionsLeagueService
+from src.application.services.premium_service import PremiumService
 from src.infrastructure.config.settings import Settings
 from src.presentation.keyboards import main_menu
 

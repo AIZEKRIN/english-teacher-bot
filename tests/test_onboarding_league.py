@@ -1,7 +1,6 @@
 """Тесты онбординга и Лиги Чемпионов."""
 from datetime import UTC, datetime, timedelta
 
-
 from src.application.services import onboarding_service as ob
 from src.application.services.champions_league_service import ChampionsLeagueService
 from src.application.services.tournament_service import TournamentService

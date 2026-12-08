@@ -1,5 +1,4 @@
-﻿from typing import Dict, List, Optional
-
+﻿
 from src.application.services.ai_pricing_service import AIPricingService
 from src.application.unit_of_work import UnitOfWork
 from src.infrastructure.ai.ai_client import AIClient
@@ -108,7 +107,7 @@ class AIService:
     async def chat(
         self,
         message: str,
-        history: Optional[List[Dict]] = None,
+        history: list[dict] | None = None,
         learner_context: str | None = None,
         user_id: int | None = None,
         usage: dict | None = None,
@@ -179,7 +178,7 @@ class AIService:
         self,
         scene: str,
         user_message: str,
-        history: Optional[List[Dict]] = None,
+        history: list[dict] | None = None,
         learner_context: str | None = None,
         user_id: int | None = None,
         usage: dict | None = None,

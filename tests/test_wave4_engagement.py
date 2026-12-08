@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from src.application.services.engagement_service import EngagementService, TRIAL_DAYS
+from src.application.services.engagement_service import EngagementService
 
 pytestmark = pytest.mark.asyncio
 

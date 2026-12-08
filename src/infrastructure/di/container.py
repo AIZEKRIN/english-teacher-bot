@@ -1,26 +1,26 @@
 """DI-контейнер dishka: настройки, БД, сервисы."""
 
-from typing import AsyncIterable
+from collections.abc import AsyncIterable
 
 from dishka import Provider, Scope, provide
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from src.application.services.ai_service import AIService
-from src.application.services.ai_management_service import AIManagementService
-from src.application.services.admin_service import AdminService
-from src.application.services.admin_actions_service import AdminActionsService
-from src.application.services.premium_service import PremiumService
-from src.application.services.assessment_service import AssessmentService
 from src.application.services.adaptive_learning_service import AdaptiveLearningService
+from src.application.services.admin_actions_service import AdminActionsService
+from src.application.services.admin_service import AdminService
+from src.application.services.ai_management_service import AIManagementService
+from src.application.services.ai_service import AIService
+from src.application.services.assessment_service import AssessmentService
+from src.application.services.champions_league_service import ChampionsLeagueService
 from src.application.services.duel_service import DuelService
+from src.application.services.engagement_service import EngagementService
+from src.application.services.lesson_content_service import LessonContentService
 from src.application.services.lesson_service import LessonService
+from src.application.services.premium_service import PremiumService
+from src.application.services.progress_service import ProgressService
 from src.application.services.tournament_service import TournamentService
 from src.application.services.user_service import UserService
 from src.application.services.vocabulary_service import VocabularyService
-from src.application.services.progress_service import ProgressService
-from src.application.services.lesson_content_service import LessonContentService
-from src.application.services.engagement_service import EngagementService
-from src.application.services.champions_league_service import ChampionsLeagueService
 from src.application.unit_of_work import UnitOfWork
 from src.infrastructure.ai.ai_client import AIClient
 from src.infrastructure.config.settings import Settings

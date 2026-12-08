@@ -1,7 +1,10 @@
 from datetime import datetime
+
 from sqlalchemy import ForeignKey, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
+
 from src.infrastructure.db.base import Base
+
 
 class LearnerMemoryORM(Base):
     __tablename__ = "learner_memory"

@@ -1,5 +1,4 @@
 """Общие фикстуры для всех тестов: SQLite in-memory + сервисы."""
-import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
@@ -8,15 +7,14 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.pool import StaticPool
 
-from src.infrastructure.db.base import Base
 # Регистрируем все ORM-модели в Base.metadata (важно для create_all!)
 import src.infrastructure.db.models  # noqa: F401
-
-from src.application.unit_of_work import UnitOfWork
-from src.application.services.user_service import UserService
 from src.application.services.duel_service import DuelService
 from src.application.services.tournament_service import TournamentService
+from src.application.services.user_service import UserService
 from src.application.services.vocabulary_service import VocabularyService
+from src.application.unit_of_work import UnitOfWork
+from src.infrastructure.db.base import Base
 
 
 @pytest_asyncio.fixture

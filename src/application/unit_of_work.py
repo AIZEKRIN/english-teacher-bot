@@ -3,20 +3,20 @@ from __future__ import annotations
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.infrastructure.db.repositories import (
-    UserRepository,
-    LessonRepository,
-    VocabularyRepository,
-    DuelRepository,
     AchievementRepository,
-    TournamentRepository,
-    PlacementRepository,
-    MistakeRepository,
-    KnowledgeRepository,
-    AIUsageRepository,
-    MemoryRepository,
     AdminAuditRepository,
-    PaymentRepository,
+    AIUsageRepository,
     AppSettingsRepository,
+    DuelRepository,
+    KnowledgeRepository,
+    LessonRepository,
+    MemoryRepository,
+    MistakeRepository,
+    PaymentRepository,
+    PlacementRepository,
+    TournamentRepository,
+    UserRepository,
+    VocabularyRepository,
 )
 
 

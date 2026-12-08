@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from pathlib import Path
 from html import escape
+from pathlib import Path
 
 from aiogram import F, Router
 from aiogram.exceptions import TelegramBadRequest
@@ -13,11 +13,11 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from dishka.integrations.aiogram import FromDishka
 
-from src.application.services.admin_service import AdminService
 from src.application.services.admin_actions_service import AdminActionsService
-from src.application.services.ai_management_service import AIManagementService, POPULAR_MODELS
-from src.application.services.premium_service import PremiumService
+from src.application.services.admin_service import AdminService
+from src.application.services.ai_management_service import POPULAR_MODELS, AIManagementService
 from src.application.services.ai_pricing_service import AIPricingService
+from src.application.services.premium_service import PremiumService
 from src.application.unit_of_work import UnitOfWork
 from src.infrastructure.config.settings import Settings
 

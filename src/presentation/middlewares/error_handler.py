@@ -1,10 +1,11 @@
 """Глобальный перехват ошибок с полным логированием traceback + алерты админам."""
 import logging
+from collections.abc import Awaitable, Callable
 from html import escape
-from typing import Any, Awaitable, Callable
+from typing import Any
 
 from aiogram import BaseMiddleware
-from aiogram.types import TelegramObject, Message, CallbackQuery
+from aiogram.types import CallbackQuery, Message, TelegramObject
 
 from src.infrastructure.alerts import notify_admins
 

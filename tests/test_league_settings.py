@@ -2,7 +2,11 @@
 import pytest
 
 from src.application.services.champions_league_service import (
-    ChampionsLeagueService, KEY_DISCOUNT, KEY_NAME, KEY_PREMIUM_DAYS, KEY_REWARD_XP,
+    KEY_DISCOUNT,
+    KEY_NAME,
+    KEY_PREMIUM_DAYS,
+    KEY_REWARD_XP,
+    ChampionsLeagueService,
 )
 from src.application.services.tournament_service import TournamentService
 

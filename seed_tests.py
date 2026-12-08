@@ -8,10 +8,9 @@ import asyncio
 from sqlalchemy import select
 
 from src.infrastructure.config.settings import Settings
-from src.infrastructure.db.session import create_engine, create_session_factory
 from src.infrastructure.db.models.lesson_orm import LessonORM
 from src.infrastructure.db.models.test_orm import TestORM
-
+from src.infrastructure.db.session import create_engine, create_session_factory
 
 # (вопрос, [варианты], индекс верного ответа, объяснение)
 DEMO_TESTS = [

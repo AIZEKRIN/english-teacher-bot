@@ -27,7 +27,10 @@ class TournamentService:
     async def get_view(self, user_id: int) -> TournamentView:
         """Возвращает представление активного турнира, создавая его при необходимости."""
         from src.application.services.champions_league_service import (
-            ChampionsLeagueService, KEY_NAME, KEY_DESC, KEY_REWARD_XP,
+            KEY_DESC,
+            KEY_NAME,
+            KEY_REWARD_XP,
+            ChampionsLeagueService,
         )
 
         league_settings = await ChampionsLeagueService(self._uow).get_settings()

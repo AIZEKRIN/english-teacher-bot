@@ -1,0 +1,9 @@
+# Установка: pip install pre-commit && pre-commit install
+# Полный ruff пока не проходит (E701/E702/SIM105 в старом коде) — хук
+# проверяет только критичные правила: синтаксис, имена, импорты.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff
+        args: ["--select", "E9,F63,F7,F82,I001,F401", "--fix"]

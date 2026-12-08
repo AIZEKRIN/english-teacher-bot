@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
@@ -12,8 +12,8 @@ class AIUsageRepository:
 
     @staticmethod
     def _today_bounds() -> tuple[datetime, datetime]:
-        now = datetime.now(timezone.utc)
-        start = datetime(now.year, now.month, now.day, tzinfo=timezone.utc)
+        now = datetime.now(UTC)
+        start = datetime(now.year, now.month, now.day, tzinfo=UTC)
         return start, start + timedelta(days=1)
 
     async def get_today(self, user_id: int) -> AIUsageORM | None:
@@ -45,7 +45,7 @@ class AIUsageRepository:
         if row is None:
             row = AIUsageORM(
                 user_id=user_id,
-                day=datetime.now(timezone.utc),
+                day=datetime.now(UTC),
                 requests=0,
                 input_tokens=0,
                 output_tokens=0,
@@ -66,7 +66,7 @@ class AIUsageRepository:
         if row is None:
             row = AIUsageORM(
                 user_id=user_id,
-                day=datetime.now(timezone.utc),
+                day=datetime.now(UTC),
                 requests=0,
                 input_tokens=0,
                 output_tokens=0,

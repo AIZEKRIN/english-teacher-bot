@@ -1,5 +1,4 @@
 """Тесты Волны 1: персистентный FSM, kill-switch бюджета, алерты."""
-from datetime import UTC, datetime
 
 import pytest
 from aiogram.fsm.storage.base import StorageKey

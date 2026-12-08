@@ -1,11 +1,11 @@
 """TTS Service: стратегия с движками и параллельным race (first-wins)."""
 import asyncio
+import hashlib
 import logging
 import os
 import re
 import tempfile
 import time
-import hashlib
 from abc import ABC, abstractmethod
 
 from src.infrastructure.voice.utils import to_ogg_opus

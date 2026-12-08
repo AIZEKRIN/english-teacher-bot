@@ -2,15 +2,15 @@ import logging
 from html import escape as html_escape
 
 from aiogram import Router
-from aiogram.types import Message
 from aiogram.filters import Command, CommandStart
+from aiogram.types import Message
 from dishka.integrations.aiogram import FromDishka
 
-from src.application.services import UserService, AssessmentService
+from src.application.services import AssessmentService, UserService
 from src.application.services import onboarding_service as ob
-from src.application.services.engagement_service import EngagementService, TRIAL_DAYS
-from src.presentation.keyboards import main_menu
+from src.application.services.engagement_service import TRIAL_DAYS, EngagementService
 from src.presentation.handlers.assessment import offer_assessment
+from src.presentation.keyboards import main_menu
 
 logger = logging.getLogger(__name__)
 router = Router(name="base")

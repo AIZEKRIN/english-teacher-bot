@@ -2,6 +2,8 @@ services:
   bot:
     build: .
     container_name: english-bot
+    init: true
+    stop_grace_period: 30s
     restart: unless-stopped
     env_file: [.env]
     environment:
@@ -13,10 +15,14 @@ services:
       # даже если он остался в .env с домашней машины.
       TELEGRAM_PROXY: ""
     volumes: ["./data:/app/data", "./logs:/app/logs", "./backups:/app/backups"]
-    ports: ["8080:8080"]
+    # По умолчанию health доступен только с самого сервера, не из интернета.
+    ports: ["${HEALTH_BIND:-127.0.0.1}:8080:8080"]
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
       interval: 60s
       timeout: 20s
       retries: 3
       start_period: 30s
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}

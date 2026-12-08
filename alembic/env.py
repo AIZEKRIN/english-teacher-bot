@@ -6,7 +6,6 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
-
 from src.infrastructure.config.settings import Settings
 from src.infrastructure.db.base import Base
 from src.infrastructure.db.models import *  # noqa: F401
