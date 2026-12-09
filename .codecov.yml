@@ -1,0 +1,23 @@
+# Конфигурация Codecov: не даём покрытию «просесть» и настраиваем отчёт.
+coverage:
+  status:
+    project:
+      default:
+        # target: auto — не хуже, чем в базовой ветке; допускаем -1% шума.
+        target: auto
+        threshold: 1%
+    patch:
+      default:
+        # Новый код в PR тоже под контролем (не хуже базы, допуск 1%).
+        target: auto
+        threshold: 1%
+
+comment:
+  layout: "reach, diff, flags, files"
+  require_changes: true
+
+# Что не считаем в покрытии.
+ignore:
+  - "tests/**"
+  - "alembic/**"
+  - "src/main.py"
