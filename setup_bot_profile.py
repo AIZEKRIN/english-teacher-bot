@@ -5,10 +5,9 @@
 Дублирует тексты из marketing/botfather_texts.md.
 """
 import asyncio
+import os
 
 from dotenv import load_dotenv
-
-from src.infrastructure.config.settings import Settings
 
 NAME = "Liana | English Tutor"
 SHORT_DESCRIPTION = (
@@ -34,12 +33,14 @@ COMMANDS = [
 
 async def main() -> None:
     load_dotenv()
-    settings = Settings()
+    token = (os.environ.get("BOT_TOKEN") or "").strip()
+    if not token:
+        raise SystemExit("BOT_TOKEN не задан (добавь в .env или переменные окружения).")
 
     from aiogram import Bot
     from aiogram.types import BotCommand, BotCommandScopeDefault
 
-    async with Bot(token=settings.bot_token) as bot:
+    async with Bot(token=token) as bot:
         await bot.set_my_name(name=NAME)
         await bot.set_my_short_description(short_description=SHORT_DESCRIPTION)
         await bot.set_my_description(description=DESCRIPTION)
