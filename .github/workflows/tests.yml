@@ -44,9 +44,10 @@ jobs:
       # Прогон тестов + публикация падающих тестов как аннотаций (видно в UI/API).
       - name: pytest
         run: |
-          set -o pipefail
+          set +e
           python -m pytest -q --tb=short 2>&1 | tee pytest.log
           status=${PIPESTATUS[0]}
+          set -e
           if [ "$status" -ne 0 ]; then
             echo "::error::pytest failed on Python ${{ matrix.python-version }}"
             grep -E "^(FAILED|ERROR)|AssertionError|Error:" pytest.log | head -n 40 | while IFS= read -r line; do
