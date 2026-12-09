@@ -524,6 +524,6 @@ def get_scheduler_snapshot() -> list[dict]:
         result.append({
             "id": job.id,
             "name": job.name,
-            "next_run_time": str(job.next_run_time or "—"),
+            "next_run_time": str(getattr(job, "next_run_time", None) or "—"),
         })
     return result
