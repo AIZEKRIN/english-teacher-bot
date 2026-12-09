@@ -120,7 +120,10 @@ async def test_aimgr_section(uow, session_factory):
 
 async def test_analytics_section(uow, session_factory):
     cb = await _dispatch(uow, session_factory, "admin:analytics")
-    assert "Продуктовая аналитика" in cb.message.edit_text.await_args.args[0]
+    text = cb.message.edit_text.await_args.args[0]
+    assert "Продуктовая аналитика" in text
+    assert "DAU" in text and "за сутки" in text      # метрики пояснены словами
+    assert "Воронка онбординга" in text
 
 
 async def test_unknown_section_alerts(uow, session_factory):

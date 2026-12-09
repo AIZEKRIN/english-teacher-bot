@@ -106,33 +106,44 @@ async def _render_home(service: AdminService) -> str:
 
 
 _ONBOARDING_STAGES = (
-    ("new", "🚀 Новичок"),
-    ("demo_done", "🎙 Демо"),
-    ("tested", "🧭 Тест"),
-    ("lesson_done", "📚 1-й урок"),
+    ("new", "🚀 Зашёл в бот"),
+    ("demo_done", "🎙 Прошёл демо"),
+    ("tested", "🧭 Прошёл тест уровня"),
+    ("lesson_done", "📚 Первый урок"),
     ("graduate", "🎓 Всё открыто"),
 )
 
 
 def _render_analytics(s: dict) -> str:
-    """Рендер продуктового снапшота (DAU/WAU/MAU, воронка, retention)."""
+    """Рендер продуктового снапшота с понятными пояснениями к метрикам."""
     r = s["retention"]
     lines = [
         "📈 <b>Продуктовая аналитика</b>",
+        "<i>Что происходит с пользователями бота</i>",
         "",
-        f"👥 Всего: <b>{s['users_total']}</b>",
-        f"🆕 Новые: <b>{s['new_1d']}</b> (1д) · <b>{s['new_7d']}</b> (7д)",
+        "👥 <b>Аудитория</b>",
+        f"• Всего пользователей: <b>{s['users_total']}</b>",
+        f"• Новые: <b>{s['new_1d']}</b> за сутки · <b>{s['new_7d']}</b> за 7 дней",
+        f"• 💎 Premium активен: <b>{s['premium_active']}</b> · 🧭 прошли диагностику: <b>{s['placement_done']}</b>",
         "",
-        f"📊 DAU <b>{s['dau']}</b> · WAU <b>{s['wau']}</b> · MAU <b>{s['mau']}</b>",
-        f"💎 Premium: <b>{s['premium_active']}</b> · 🧭 Диагностика: <b>{s['placement_done']}</b>",
+        "⚡ <b>Активность</b> <i>(сколько заходили в бот)</i>",
+        f"• DAU — за сутки: <b>{s['dau']}</b>",
+        f"• WAU — за 7 дней: <b>{s['wau']}</b>",
+        f"• MAU — за 30 дней: <b>{s['mau']}</b>",
         "",
-        f"🔄 Retention: D1 <b>{r['d1']}%</b> · D7 <b>{r['d7']}%</b>",
+        "🔁 <b>Возвращаемость</b> <i>(доля тех, кто вернулся)</i>",
+        f"• D1 — вернулись на след. день: <b>{r['d1']}%</b> (из {r['d1_cohort']} новых)",
+        f"• D7 — вернулись через неделю: <b>{r['d7']}%</b> (из {r['d7_cohort']} новых)",
         "",
-        "<b>🧩 Воронка онбординга:</b>",
+        "🧩 <b>Воронка онбординга</b> <i>(докуда дошёл новичок)</i>",
     ]
     funnel = s.get("onboarding_funnel") or {}
     for stage, label in _ONBOARDING_STAGES:
-        lines.append(f"  {label}: <b>{funnel.get(stage, 0)}</b>")
+        lines.append(f"• {label}: <b>{funnel.get(stage, 0)}</b>")
+    lines += [
+        "",
+        "<i>Пока пользователей мало — цифры шумят. Это ориентир, а не приговор.</i>",
+    ]
     return "\n".join(lines)
 
 
