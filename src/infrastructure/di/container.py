@@ -16,6 +16,7 @@ from src.application.services.duel_service import DuelService
 from src.application.services.engagement_service import EngagementService
 from src.application.services.lesson_content_service import LessonContentService
 from src.application.services.lesson_service import LessonService
+from src.application.services.metrics_service import MetricsService
 from src.application.services.premium_service import PremiumService
 from src.application.services.progress_service import ProgressService
 from src.application.services.tournament_service import TournamentService
@@ -126,6 +127,10 @@ class AppProvider(Provider):
     @provide(scope=Scope.REQUEST)
     def get_lesson_service(self, uow: UnitOfWork) -> LessonService:
         return LessonService(uow)
+
+    @provide(scope=Scope.REQUEST)
+    def get_metrics_service(self, uow: UnitOfWork) -> MetricsService:
+        return MetricsService(uow)
 
     @provide(scope=Scope.REQUEST)
     def get_lesson_content_service(self, uow: UnitOfWork, ai_client: AIClient) -> LessonContentService:

@@ -17,6 +17,7 @@ from src.application.services.admin_actions_service import AdminActionsService
 from src.application.services.admin_service import AdminService
 from src.application.services.ai_management_service import POPULAR_MODELS, AIManagementService
 from src.application.services.ai_pricing_service import AIPricingService
+from src.application.services.metrics_service import MetricsService
 from src.application.services.premium_service import PremiumService
 from src.application.unit_of_work import UnitOfWork
 from src.infrastructure.config.settings import Settings
@@ -74,6 +75,7 @@ def _menu() -> InlineKeyboardMarkup:
             [InlineKeyboardButton(text="🤖 Управление ИИ", callback_data="admin:aimgr")],
             [InlineKeyboardButton(text="💸 Расходы на ИИ", callback_data="admin:costs")],
             [InlineKeyboardButton(text="👑 Настройки Лиги", callback_data="admin:league")],
+            [InlineKeyboardButton(text="📈 Аналитика", callback_data="admin:analytics")],
             [InlineKeyboardButton(text="🔄 Обновить", callback_data="admin:refresh")],
         ]
     )
@@ -101,6 +103,37 @@ async def _render_home(service: AdminService) -> str:
         f"🤖 AI-запросов сегодня: <b>{s['ai_requests_today']}</b>\n\n"
         f"📊 Уроки по уровням: {levels}"
     )
+
+
+_ONBOARDING_STAGES = (
+    ("new", "🚀 Новичок"),
+    ("demo_done", "🎙 Демо"),
+    ("tested", "🧭 Тест"),
+    ("lesson_done", "📚 1-й урок"),
+    ("graduate", "🎓 Всё открыто"),
+)
+
+
+def _render_analytics(s: dict) -> str:
+    """Рендер продуктового снапшота (DAU/WAU/MAU, воронка, retention)."""
+    r = s["retention"]
+    lines = [
+        "📈 <b>Продуктовая аналитика</b>",
+        "",
+        f"👥 Всего: <b>{s['users_total']}</b>",
+        f"🆕 Новые: <b>{s['new_1d']}</b> (1д) · <b>{s['new_7d']}</b> (7д)",
+        "",
+        f"📊 DAU <b>{s['dau']}</b> · WAU <b>{s['wau']}</b> · MAU <b>{s['mau']}</b>",
+        f"💎 Premium: <b>{s['premium_active']}</b> · 🧭 Диагностика: <b>{s['placement_done']}</b>",
+        "",
+        f"🔄 Retention: D1 <b>{r['d1']}%</b> · D7 <b>{r['d7']}%</b>",
+        "",
+        "<b>🧩 Воронка онбординга:</b>",
+    ]
+    funnel = s.get("onboarding_funnel") or {}
+    for stage, label in _ONBOARDING_STAGES:
+        lines.append(f"  {label}: <b>{funnel.get(stage, 0)}</b>")
+    return "\n".join(lines)
 
 
 @router.message(Command("admin"))
@@ -132,6 +165,7 @@ async def admin_callback(
     premium_service: FromDishka[PremiumService],
     ai_mgmt: FromDishka[AIManagementService],
     uow: FromDishka[UnitOfWork],
+    metrics_service: FromDishka[MetricsService],
 ) -> None:
     if not await _guard_callback(callback, settings):
         return
@@ -299,6 +333,8 @@ async def admin_callback(
                 text = f"📋 <b>Последние логи</b>\n\n<pre>{body}</pre>"
             except OSError as exc:
                 text = f"📋 <b>Логи</b>\n\nНе удалось прочитать лог: <code>{exc}</code>"
+    elif action == "analytics":
+        text = _render_analytics(await metrics_service.product_snapshot())
     else:
         await callback.answer("Неизвестный раздел", show_alert=True)
         return

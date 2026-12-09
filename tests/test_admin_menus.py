@@ -13,6 +13,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 
 from src.application.services.admin_actions_service import AdminActionsService
 from src.application.services.admin_service import AdminService
+from src.application.services.metrics_service import MetricsService
 from src.infrastructure.config.settings import Settings
 from src.presentation.handlers import admin as dp
 
@@ -71,6 +72,7 @@ async def _dispatch(uow, session_factory, data: str, *, premium=None, ai_mgmt=No
         cb, _fsm(), settings, _service(uow),
         _actions(uow, settings, session_factory),
         premium or _fake_premium(), ai_mgmt or _fake_ai_mgmt(), uow,
+        MetricsService(uow),
     )
     return cb
 
@@ -116,6 +118,11 @@ async def test_aimgr_section(uow, session_factory):
     assert "Управление ИИ" in cb.message.edit_text.await_args.args[0]
 
 
+async def test_analytics_section(uow, session_factory):
+    cb = await _dispatch(uow, session_factory, "admin:analytics")
+    assert "Продуктовая аналитика" in cb.message.edit_text.await_args.args[0]
+
+
 async def test_unknown_section_alerts(uow, session_factory):
     cb = await _dispatch(uow, session_factory, "admin:nope")
     assert cb.answer.await_args.kwargs.get("show_alert") is True
@@ -125,6 +132,7 @@ async def test_non_admin_denied(uow, session_factory):
     settings = _settings()
     cb = _callback("admin:system", user_id=999)
     await dp.admin_callback(cb, _fsm(), settings, _service(uow),
-                            _actions(uow, settings, session_factory), _fake_premium(), _fake_ai_mgmt(), uow)
+                            _actions(uow, settings, session_factory), _fake_premium(), _fake_ai_mgmt(),
+                            uow, MetricsService(uow))
     assert cb.answer.await_args.kwargs.get("show_alert") is True
     cb.message.edit_text.assert_not_awaited()

@@ -12,6 +12,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 
 from src.application.services.admin_actions_service import AdminActionsService
 from src.application.services.admin_service import AdminService
+from src.application.services.metrics_service import MetricsService
 from src.application.unit_of_work import UnitOfWork
 from src.infrastructure.config.settings import Settings
 from src.presentation.handlers import admin as dp
@@ -167,6 +168,7 @@ async def test_admin_callback_home_renders(uow, user_service, session_factory):
     await dp.admin_callback(
         cb, state, settings, _admin_service(uow),
         _actions(uow, settings, session_factory), MagicMock(), MagicMock(), uow,
+        MetricsService(uow),
     )
     cb.message.edit_text.assert_awaited()
     assert "Админ-панель" in cb.message.edit_text.await_args.args[0]
