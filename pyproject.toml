@@ -62,3 +62,17 @@ python_version = "3.11"
 strict = true
 warn_return_any = true
 warn_unused_configs = true
+
+[tool.coverage.run]
+branch = false
+source = ["src"]
+
+[tool.coverage.report]
+# Порог-храповик: покрытие не должно падать ниже. Растёт по мере развития.
+fail_under = 80
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "^\\s*\\.\\.\\.\\s*$",   # заглушки абстрактных методов (ABC)
+]
