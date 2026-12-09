@@ -1,6 +1,6 @@
-# 📣 Marketing kit — English Teacher Bot
+# 📣 Marketing kit — Liana
 
-Бот: [@lianalerroy_ENGLISH_BOT](https://t.me/lianalerroy_ENGLISH_BOT)
+Бот: **Liana** — [@lianalerroy_ENGLISH_BOT](https://t.me/lianalerroy_ENGLISH_BOT)
 
 ## Позиционирование (USP)
 
@@ -11,6 +11,7 @@
 ## Файлы
 
 - `promo_posts.md` — готовые тексты постов (короткий / средний / от первого лица) + ЛС + правила постинга.
+- `botfather_texts.md` — готовые тексты для @BotFather: имя (`/setname`), «о боте» (`/setabouttext`), описание (`/setdescription`), аватар.
 - `logo_brief.md` — бриф, палитра, форматы, промпты для генерации логотипа/маскота.
 - `logo.svg` — готовый вектор-логотип (монограмма EN).
 - `avatar_animation.md` — сценарий анимации, форматы, инструменты, промпты.
