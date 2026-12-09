@@ -9,6 +9,10 @@ updates:
     groups:
       python-deps:
         patterns: ["*"]
+    ignore:
+      # av>=16 удаляет metadata_errors, нужный faster-whisper (пин осознанный, 1d45fa6).
+      - dependency-name: "av"
+        versions: [">=16.0.0"]
 
   # GitHub Actions: обновление версий экшенов.
   - package-ecosystem: "github-actions"
