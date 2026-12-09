@@ -4,6 +4,14 @@ on:
   push:
   pull_request:
 
+# Отменяем устаревшие прогоны одного и того же ref (экономим минуты CI).
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -20,6 +28,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      # Не отменять остальные версии при падении одной — видно ВСЮ картину.
+      fail-fast: false
       matrix:
         python-version: ["3.12", "3.13", "3.14"]
     steps:
@@ -31,4 +41,16 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -e ".[dev]"
       - run: python -m compileall -q src
-      - run: python -m pytest -q
+      # Прогон тестов + публикация падающих тестов как аннотаций (видно в UI/API).
+      - name: pytest
+        run: |
+          set -o pipefail
+          python -m pytest -q --tb=short 2>&1 | tee pytest.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "::error::pytest failed on Python ${{ matrix.python-version }}"
+            grep -E "^(FAILED|ERROR)|AssertionError|Error:" pytest.log | head -n 40 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          fi
+          exit "$status"

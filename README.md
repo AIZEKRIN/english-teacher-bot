@@ -1,5 +1,7 @@
 # English Teacher Bot v1.1.3
 
+[![tests](https://github.com/AIZEKRIN/english-teacher-bot/actions/workflows/tests.yml/badge.svg)](https://github.com/AIZEKRIN/english-teacher-bot/actions/workflows/tests.yml)
+
 Полноценный Telegram-бот для изучения английского: уроки и тесты, словарь со SM-2, XP/ранги/стрики/достижения, дуэли, турниры, Escape Room, игры с песнями, грамматический квиз, AI-чат и голосовой режим.
 
 ## Персональная диагностика уровня
