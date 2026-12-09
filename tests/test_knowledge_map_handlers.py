@@ -67,6 +67,14 @@ async def test_show_knowledge_map_renders_first_page():
     assert "Knowledge Map" in msg.answer.await_args.args[0]
 
 
+async def test_show_knowledge_map_empty_state_is_friendly():
+    msg = MagicMock()
+    msg.from_user = MagicMock(id=100)
+    msg.answer = AsyncMock()
+    await show_knowledge_map(msg, _fake_adaptive([]))
+    assert "Пока нет данных" in msg.answer.await_args.args[0]
+
+
 async def test_knowledge_map_page_clamps_and_edits():
     cb = MagicMock()
     cb.data = "kmap:5"

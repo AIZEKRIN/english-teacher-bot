@@ -37,6 +37,8 @@ def _render(points, summary, page: int = 0) -> str:
         f"🔴 Слабые: <b>{summary['weak']}</b>\n"
         f"🔄 К повторению: <b>{summary['due']}</b>\n\n"
     )
+    if not points:
+        return text + "🧭 Пока нет данных. Пройди урок, тест или добавь слова — карта начнёт заполняться!"
     if total_pages > 1:
         text += f"<i>Страница {page + 1}/{total_pages}</i>\n\n"
     for p in chunk:
