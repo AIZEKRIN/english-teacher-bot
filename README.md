@@ -1,6 +1,7 @@
 # English Teacher Bot v1.1.3
 
 [![tests](https://github.com/AIZEKRIN/english-teacher-bot/actions/workflows/tests.yml/badge.svg)](https://github.com/AIZEKRIN/english-teacher-bot/actions/workflows/tests.yml)
+[![codecov](https://codecov.io/gh/AIZEKRIN/english-teacher-bot/branch/main/graph/badge.svg)](https://codecov.io/gh/AIZEKRIN/english-teacher-bot)
 
 Полноценный Telegram-бот для изучения английского: уроки и тесты, словарь со SM-2, XP/ранги/стрики/достижения, дуэли, турниры, Escape Room, игры с песнями, грамматический квиз, AI-чат и голосовой режим.
 
@@ -66,6 +67,38 @@ python -m pytest -q
 ```
 
 Актуальный набор автотестов находится в `tests/` (pytest, asyncio_mode=auto). Все runtime-зависимости перечислены в `requirements.txt`.
+
+## CI (GitHub Actions)
+
+Пайплайн `.github/workflows/tests.yml` запускается на каждый `push` и `pull_request`:
+- **lint** — критичные правила ruff;
+- **test** — матрица Python 3.12 / 3.13 / 3.14, прогон `pytest` с **покрытием** (`--cov=src`).
+
+Покрытие пишется в страницу прогона (job summary), сохраняется артефактом `coverage-xml`
+и отправляется в Codecov (бейдж выше). Упавшие тесты публикуются как GitHub-аннотации.
+
+### Защита ветки `main` (branch protection)
+
+Рекомендуется защитить `main`: обязательные статус-чеки `lint` и `test (3.12)`.
+Так как пушим напрямую, оставляем `enforce_admins=false` — владелец сохраняет право
+обойти проверку, остальные проходят через PR.
+
+UI: *Settings → Branches → Add branch protection rule* → pattern `main` →
+*Require status checks to pass* → добавить `lint` и `test (3.12)`.
+
+Через `gh` CLI:
+
+```bash
+cat > protection.json <<'JSON'
+{
+  "required_status_checks": { "strict": true, "contexts": ["lint", "test (3.12)"] },
+  "enforce_admins": false,
+  "required_pull_request_reviews": null,
+  "restrictions": null
+}
+JSON
+gh api -X PUT repos/AIZEKRIN/english-teacher-bot/branches/main/protection --input protection.json
+```
 
 ## Важно
 

@@ -45,7 +45,8 @@ jobs:
       - name: pytest
         run: |
           set +e
-          python -m pytest -q --tb=short 2>&1 | tee pytest.log
+          python -m pytest -q --tb=short \
+            --cov=src --cov-report=term-missing --cov-report=xml 2>&1 | tee pytest.log
           status=${PIPESTATUS[0]}
           set -e
           if [ "$status" -ne 0 ]; then
@@ -55,3 +56,30 @@ jobs:
             done
           fi
           exit "$status"
+
+      # Сводка покрытия в страницу прогона + артефакт + Codecov (только 3.12).
+      - name: Coverage summary
+        if: matrix.python-version == '3.12'
+        run: |
+          {
+            echo "### Coverage (Python ${{ matrix.python-version }})"
+            echo '```'
+            python -m coverage report --skip-covered || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage to Codecov
+        if: matrix.python-version == '3.12'
+        continue-on-error: true
+        uses: codecov/codecov-action@v4
+        with:
+          files: ./coverage.xml
+          fail_ci_if_error: false
+
+      - name: Upload coverage artifact
+        if: matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml
+          if-no-files-found: ignore

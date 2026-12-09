@@ -19,3 +19,11 @@ venv/
 my-agent-*/
 structure.txt
 *.egg-info/
+
+# Test / coverage artifacts
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+pytest.log
+
