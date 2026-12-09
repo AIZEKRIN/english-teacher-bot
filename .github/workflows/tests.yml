@@ -47,7 +47,7 @@ jobs:
           set +e
           python -m pytest -q --tb=short \
             --cov=src --cov-report=term-missing --cov-report=xml \
-            --cov-fail-under=80 2>&1 | tee pytest.log
+            --cov-fail-under=84 2>&1 | tee pytest.log
           status=${PIPESTATUS[0]}
           set -e
           if [ "$status" -ne 0 ]; then

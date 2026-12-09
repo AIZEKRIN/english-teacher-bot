@@ -73,7 +73,7 @@ omit = [
 
 [tool.coverage.report]
 # Порог-храповик: покрытие не должно падать ниже. Растёт по мере развития.
-fail_under = 80
+fail_under = 84
 exclude_lines = [
     "pragma: no cover",
     "if TYPE_CHECKING:",
