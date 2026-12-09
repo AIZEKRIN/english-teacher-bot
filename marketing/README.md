@@ -1,6 +1,6 @@
 # 📣 Marketing kit — Liana
 
-Бот: **Liana** — [@lianalerroy_ENGLISH_BOT](https://t.me/lianalerroy_ENGLISH_BOT)
+Бот: **Liana** — [@LianaTeach_Bot](https://t.me/LianaTeach_Bot)
 
 ## Позиционирование (USP)
 

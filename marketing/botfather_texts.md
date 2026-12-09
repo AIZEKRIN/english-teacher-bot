@@ -1,6 +1,6 @@
 # 🤖 Тексты для @BotFather (имя + описания)
 
-Бот: **Liana** — [@lianalerroy_ENGLISH_BOT](https://t.me/lianalerroy_ENGLISH_BOT)
+Бот: **Liana** — [@LianaTeach_Bot](https://t.me/LianaTeach_Bot)
 
 В @BotFather выбери своего бота и выполни команды (тексты ниже — копируй как есть).
 
@@ -46,4 +46,4 @@ stats - Мой прогресс
 
 ---
 
-**Проверка после настройки:** открой бота по ссылке `https://t.me/lianalerroy_ENGLISH_BOT` — имя, «о боте» и описание должны совпасть.
+**Проверка после настройки:** открой бота по ссылке `https://t.me/LianaTeach_Bot` — имя, «о боте» и описание должны совпасть.
