@@ -88,3 +88,25 @@ async def test_alert_throttle():
     assert sent == [1]
     await alerts.notify_admins(bot, [1], "other_kind", "third")  # другой тип — проходит
     assert sent == [1, 1]
+
+
+async def test_alert_first_send_on_fresh_host(monkeypatch):
+    """Регрессия: на свежем хосте первый алерт типа НЕ должен теряться.
+
+    time.monotonic() отсчитывается от загрузки системы, поэтому на только что
+    перезагруженном VPS/раннере его значение меньше cooldown. Старый код
+    сравнивал `now - 0 < cooldown` и молча подавлял самый первый алерт.
+    """
+    from src.infrastructure import alerts
+
+    sent = []
+
+    class FakeBot:
+        async def send_message(self, uid, text, parse_mode=None):
+            sent.append(uid)
+
+    alerts._last_sent.clear()
+    # Эмулируем uptime = 5 секунд (свежий хост): меньше cooldown в 600с.
+    monkeypatch.setattr(alerts.time, "monotonic", lambda: 5.0)
+    await alerts.notify_admins(FakeBot(), [1], "fresh_kind", "hi")
+    assert sent == [1]

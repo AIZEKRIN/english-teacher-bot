@@ -17,7 +17,11 @@ _last_sent: dict[str, float] = {}
 async def notify_admins(bot, admin_ids: list[int], kind: str, text: str) -> None:
     """Шлёт алерт админам (fire-and-forget, ошибки глотаются)."""
     now = time.monotonic()
-    if now - _last_sent.get(kind, 0) < _COOLDOWN_SECONDS:
+    # Sentinel None, а не `0`: time.monotonic() отсчитывается от загрузки
+    # системы, поэтому на свежем хосте (uptime < cooldown) `now - 0` даёт
+    # ложное «уже отправлено» и первый алерт типа молча терялся.
+    last = _last_sent.get(kind)
+    if last is not None and now - last < _COOLDOWN_SECONDS:
         return
     _last_sent[kind] = now
     for uid in admin_ids:
