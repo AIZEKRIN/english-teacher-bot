@@ -66,6 +66,10 @@ warn_unused_configs = true
 [tool.coverage.run]
 branch = false
 source = ["src"]
+omit = [
+    # Чистые интерфейсы (ABC) — исполнять нечего.
+    "src/application/interfaces/repository.py",
+]
 
 [tool.coverage.report]
 # Порог-храповик: покрытие не должно падать ниже. Растёт по мере развития.
@@ -74,5 +78,6 @@ exclude_lines = [
     "pragma: no cover",
     "if TYPE_CHECKING:",
     "raise NotImplementedError",
-    "^\\s*\\.\\.\\.\\s*$",   # заглушки абстрактных методов (ABC)
+    "^\\s*\\.\\.\\.\\s*$",              # заглушки абстрактных методов (ABC)
+    "if __name__ == .__main__.:",      # скриптовый вход — не выполняется под pytest
 ]
