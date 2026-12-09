@@ -28,3 +28,9 @@
 ## Принцип
 
 Не «набор фич», а **решение**: «проверяет твою речь и ведёт по прогрессу». Проси фидбек — первые пользователи это ценят.
+
+## Logos
+
+- `logo.svg` / `logo.png` - EN monogram variant, 512x512.
+- `logo_l.svg` / `logo_l.png` - main logo: abstract L + sound wave (vector + 512x512 avatar).
+- Generators: `_make_avatar.py` (EN), `_make_logo_l.py` (L); both need Pillow (not a project dependency).
