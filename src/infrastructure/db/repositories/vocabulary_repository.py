@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.infrastructure.db.models.vocabulary_orm import VocabularyWordORM
@@ -16,7 +16,10 @@ class VocabularyRepository:
             select(VocabularyWordORM)
             .where(
                 VocabularyWordORM.user_id == user_id,
-                VocabularyWordORM.next_review <= now
+                or_(
+                    VocabularyWordORM.next_review <= now,
+                    VocabularyWordORM.repetitions == 0,
+                )
             )
             .limit(limit)
         )
@@ -39,7 +42,10 @@ class VocabularyRepository:
             .select_from(VocabularyWordORM)
             .where(
                 VocabularyWordORM.user_id == user_id,
-                VocabularyWordORM.next_review <= datetime.now(),
+                or_(
+                    VocabularyWordORM.next_review <= datetime.now(),
+                    VocabularyWordORM.repetitions == 0,
+                ),
             )
         )
         return result.scalar_one()
@@ -53,7 +59,12 @@ class VocabularyRepository:
         now = datetime.now()
         result = await self._session.execute(
             select(VocabularyWordORM.user_id, func.count())
-            .where(VocabularyWordORM.next_review <= now)
+            .where(
+                or_(
+                    VocabularyWordORM.next_review <= now,
+                    VocabularyWordORM.repetitions == 0,
+                )
+            )
             .group_by(VocabularyWordORM.user_id)
         )
         return [(int(uid), int(cnt)) for uid, cnt in result.all()]

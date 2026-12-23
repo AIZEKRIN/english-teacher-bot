@@ -64,7 +64,7 @@ async def test_review_word_incorrect_resets(vocabulary_service, uow):
 
 
 async def test_get_due_words_returns_added(vocabulary_service):
-    # Свежее слово: next_review = now + 1 day → не должно попасть в due
+    # Свежее (ещё не повторённое) слово считается «пора повторить».
     await vocabulary_service.add_word(100, "alpha", "альфа")
     words = await vocabulary_service.get_due_words(100, limit=10)
-    assert words == []
+    assert [w.word for w in words] == ["alpha"]

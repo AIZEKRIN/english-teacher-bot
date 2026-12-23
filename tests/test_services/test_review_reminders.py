@@ -1,12 +1,13 @@
 """Тесты напоминаний SM-2: агрегация по пользователям + плюрализация."""
+
 from datetime import datetime, timedelta
 
 from src.infrastructure.db.models.vocabulary_orm import VocabularyWordORM
 from src.infrastructure.scheduler.scheduler import _plural_words
 
 
-async def test_due_counts_only_users_with_due_words(uow, session, vocabulary_service):
-    # Свежее слово: next_review завтра — не попадает в напоминание.
+async def test_due_counts_include_new_and_overdue(uow, session, vocabulary_service):
+    # Новое (ещё не повторённое) слово сразу считается due.
     await vocabulary_service.add_word(user_id=1, word="fresh", translation="свежий")
     # Просроченные слова пользователя 2.
     for word in ("due1", "due2"):
@@ -17,11 +18,10 @@ async def test_due_counts_only_users_with_due_words(uow, session, vocabulary_ser
     await session.commit()
 
     counts = await uow.vocabulary.get_due_counts_by_user()
-    assert counts == [(2, 2)]
+    assert dict(counts) == {1: 1, 2: 2}
 
 
-async def test_due_counts_empty_when_nothing_due(uow, vocabulary_service):
-    await vocabulary_service.add_word(user_id=1, word="fresh", translation="свежий")
+async def test_due_counts_empty_without_words(uow):
     assert await uow.vocabulary.get_due_counts_by_user() == []
 
 

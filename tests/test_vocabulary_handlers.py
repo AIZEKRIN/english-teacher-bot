@@ -2,7 +2,7 @@
 
 Хендлеры вызываются напрямую: фейковые Message/CallbackQuery/FSMContext +
 реальные VocabularyService/UserService/AdaptiveLearningService на in-memory БД.
-Новое слово по умолчанию не «к повторению» (next_review = +1 день), поэтому
+Новое слово сразу доступно для повторения (считается «пора»),
 для сценария повторения слово сидируется уже просроченным.
 """
 from datetime import datetime, timedelta
