@@ -88,6 +88,49 @@ class VocabularyRepository:
         word.ease_factor = max(1.3, word.ease_factor + 0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02))
         word.next_review = datetime.now() + timedelta(days=word.interval)
 
+    # ─── Редактирование / удаление (словарь) ───
+    async def get_word(self, word_id: int, user_id: int) -> VocabularyWordORM | None:
+        """Слово по id в рамках пользователя (чужое не отдаём)."""
+        result = await self._session.execute(
+            select(VocabularyWordORM).where(
+                VocabularyWordORM.id == word_id,
+                VocabularyWordORM.user_id == user_id,
+            )
+        )
+        return result.scalar_one_or_none()
+
+    async def update_word(
+        self,
+        word_id: int,
+        user_id: int,
+        *,
+        word: str | None = None,
+        translation: str | None = None,
+        set_context: bool = False,
+        context: str | None = None,
+    ) -> VocabularyWordORM | None:
+        """Обновляет поля слова (только принадлежащего пользователю)."""
+        obj = await self.get_word(word_id, user_id)
+        if obj is None:
+            return None
+        if word is not None:
+            obj.word = word
+        if translation is not None:
+            obj.translation = translation
+        if set_context:
+            obj.context = context
+        await self._session.flush()
+        return obj
+
+    async def delete_word(self, word_id: int, user_id: int) -> bool:
+        """Удаляет слово пользователя. False, если не найдено."""
+        obj = await self.get_word(word_id, user_id)
+        if obj is None:
+            return False
+        await self._session.delete(obj)
+        await self._session.flush()
+        return True
+
     # ─── Для профиля и достижения vocab_50 (Шаг B) ───
     async def count_words(self, user_id: int) -> int:
         """Сколько слов в словаре пользователя."""

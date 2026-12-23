@@ -3,13 +3,19 @@ from html import escape as html_escape
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from dishka.integrations.aiogram import FromDishka
 
 from src.application.services.adaptive_learning_service import AdaptiveLearningService
 from src.application.services.user_service import UserService
 from src.application.services.vocabulary_service import VocabularyService
-from src.presentation.keyboards import add_word_keyboard, main_menu, quality_keyboard, vocab_menu
+from src.presentation.keyboards import (
+    add_word_keyboard,
+    edit_word_keyboard,
+    main_menu,
+    quality_keyboard,
+    vocab_menu,
+)
 
 router = Router(name="vocabulary")
 
@@ -25,6 +31,49 @@ class AddWordFSM(StatesGroup):
 
 class ReviewFSM(StatesGroup):
     reviewing = State()
+
+
+class EditWordFSM(StatesGroup):
+    editing = State()
+
+
+_EDIT_FIELDS = {"word": "слово", "translation": "перевод", "context": "контекст"}
+
+
+def _short(text: str, limit: int = 26) -> str:
+    text = str(text)
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def _edit_list_text_and_kb(words) -> tuple[str, InlineKeyboardMarkup]:
+    text = "✏️ <b>Редактировать слова</b>\n\nВыбери слово для изменения:"
+    buttons = [
+        [InlineKeyboardButton(text=f"📝 {i}. {_short(w.word)}", callback_data=f"vocab:edit:{w.id}")]
+        for i, w in enumerate(words[:20], 1)
+    ]
+    return text, InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+def _word_card(word) -> tuple[str, InlineKeyboardMarkup]:
+    ctx = html_escape(word.context, quote=False) if word.context else "—"
+    text = (
+        "✏️ <b>Редактирование слова</b>\n\n"
+        f"🇬🇧 <b>{html_escape(word.word, quote=False)}</b> — {html_escape(word.translation, quote=False)}\n"
+        f"📝 <i>Контекст:</i> {ctx}\n\n"
+        "Что изменить?"
+    )
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="✏️ Слово", callback_data=f"vocab:edf:word:{word.id}"),
+            InlineKeyboardButton(text="✏️ Перевод", callback_data=f"vocab:edf:translation:{word.id}"),
+        ],
+        [
+            InlineKeyboardButton(text="✏️ Контекст", callback_data=f"vocab:edf:context:{word.id}"),
+            InlineKeyboardButton(text="🗑 Удалить", callback_data=f"vocab:del:{word.id}"),
+        ],
+        [InlineKeyboardButton(text="⬅️ К списку", callback_data="vocab:edit_list")],
+    ])
+    return text, kb
 
 
 # ═══════════════════════════════════════════════
@@ -269,6 +318,154 @@ async def review_answer(
     text += "Оцени качество запоминания (1–5):"
 
     await message.answer(text, reply_markup=quality_keyboard(), parse_mode="HTML")
+
+
+# ═══════════════════════════════════════════════
+# ✏️ Редактирование слов
+# ═══════════════════════════════════════════════
+@router.message(F.text == "✏️ Редактировать")
+async def edit_words_start(message: Message, state: FSMContext, vocab_service: FromDishka[VocabularyService]):
+    """Список слов с возможностью правки (перевод/слово/контекст)."""
+    await state.clear()
+    words = await vocab_service.get_all_words(message.from_user.id, limit=50)
+    if not words:
+        await message.answer(
+            "📭 <b>Словарь пуст</b>\n\nНажми <b>➕ Добавить слово</b>, чтобы начать!",
+            reply_markup=vocab_menu(),
+            parse_mode="HTML",
+        )
+        return
+    text, kb = _edit_list_text_and_kb(words)
+    await message.answer(text, reply_markup=kb, parse_mode="HTML")
+
+
+@router.callback_query(F.data == "vocab:edit_list")
+async def edit_words_list_cb(callback: CallbackQuery, vocab_service: FromDishka[VocabularyService]):
+    words = await vocab_service.get_all_words(callback.from_user.id, limit=50)
+    if not words:
+        await callback.message.edit_text("📭 <b>Словарь пуст</b>", parse_mode="HTML")
+        await callback.answer()
+        return
+    text, kb = _edit_list_text_and_kb(words)
+    try:
+        await callback.message.edit_text(text, reply_markup=kb, parse_mode="HTML")
+    except Exception:
+        await callback.message.answer(text, reply_markup=kb, parse_mode="HTML")
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("vocab:edit:"))
+async def open_word_editor(callback: CallbackQuery, vocab_service: FromDishka[VocabularyService]):
+    """Карточка слова с кнопками редактирования полей."""
+    raw = callback.data.split(":")[2]
+    if not raw.isdigit():
+        await callback.answer()
+        return
+    word = await vocab_service.get_word(int(raw), callback.from_user.id)
+    if word is None:
+        await callback.answer("❌ Слово не найдено", show_alert=True)
+        return
+    text, kb = _word_card(word)
+    await callback.message.edit_text(text, reply_markup=kb, parse_mode="HTML")
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("vocab:edf:"))
+async def choose_field_to_edit(
+    callback: CallbackQuery, state: FSMContext, vocab_service: FromDishka[VocabularyService]
+):
+    """Запрос нового значения выбранного поля."""
+    parts = callback.data.split(":")
+    if len(parts) != 4 or parts[2] not in _EDIT_FIELDS or not parts[3].isdigit():
+        await callback.answer()
+        return
+    field, word_id = parts[2], int(parts[3])
+    word = await vocab_service.get_word(word_id, callback.from_user.id)
+    if word is None:
+        await callback.answer("❌ Слово не найдено", show_alert=True)
+        return
+    await state.set_state(EditWordFSM.editing)
+    await state.update_data(word_id=word_id, field=field)
+    if field == "context":
+        prompt = "📝 Введи новый <b>контекст</b> (или <b>⏭ Пропустить</b> — очистить):"
+        kb = edit_word_keyboard(allow_skip=True)
+    else:
+        prompt = f"✏️ Введи новый <b>{_EDIT_FIELDS[field]}</b>:"
+        kb = edit_word_keyboard()
+    await callback.message.answer(prompt, reply_markup=kb, parse_mode="HTML")
+    await callback.answer()
+
+
+@router.message(EditWordFSM.editing, F.text.not_in(NAV_BUTTONS))
+async def save_edited_field(message: Message, state: FSMContext, vocab_service: FromDishka[VocabularyService]):
+    data = await state.get_data()
+    word_id = data.get("word_id")
+    field = data.get("field")
+    if not word_id or field not in _EDIT_FIELDS:
+        await state.clear()
+        await message.answer("Начни заново: «🧠 Словарь» → «✏️ Редактировать».", reply_markup=vocab_menu())
+        return
+
+    value = message.text.strip()
+    await state.clear()
+
+    if field == "word":
+        updated = await vocab_service.update_word(word_id, message.from_user.id, word=value or "—")
+    elif field == "translation":
+        updated = await vocab_service.update_word(word_id, message.from_user.id, translation=value)
+    else:  # context
+        context = None if value == "⏭ Пропустить" else value
+        updated = await vocab_service.update_word(
+            word_id, message.from_user.id, set_context=True, context=context
+        )
+
+    if updated is None:
+        await message.answer("❌ Слово не найдено.", reply_markup=vocab_menu())
+        return
+
+    await message.answer("✅ <b>Сохранено</b>", reply_markup=vocab_menu(), parse_mode="HTML")
+    text, kb = _word_card(updated)
+    await message.answer(text, reply_markup=kb, parse_mode="HTML")
+
+
+@router.callback_query(F.data.startswith("vocab:del:"))
+async def confirm_delete_word(callback: CallbackQuery, vocab_service: FromDishka[VocabularyService]):
+    raw = callback.data.split(":")[2]
+    if not raw.isdigit():
+        await callback.answer()
+        return
+    word = await vocab_service.get_word(int(raw), callback.from_user.id)
+    if word is None:
+        await callback.answer("❌ Слово не найдено", show_alert=True)
+        return
+    text = (
+        "🗑 <b>Удалить слово?</b>\n\n"
+        f"🇬🇧 <b>{html_escape(word.word, quote=False)}</b> — {html_escape(word.translation, quote=False)}\n\n"
+        "<i>Это действие нельзя отменить.</i>"
+    )
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🗑 Да, удалить", callback_data=f"vocab:delyes:{word.id}")],
+        [InlineKeyboardButton(text="⬅️ Отмена", callback_data=f"vocab:edit:{word.id}")],
+    ])
+    await callback.message.edit_text(text, reply_markup=kb, parse_mode="HTML")
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("vocab:delyes:"))
+async def do_delete_word(callback: CallbackQuery, vocab_service: FromDishka[VocabularyService]):
+    raw = callback.data.split(":")[2]
+    if not raw.isdigit():
+        await callback.answer()
+        return
+    ok = await vocab_service.delete_word(int(raw), callback.from_user.id)
+    if not ok:
+        await callback.answer("❌ Слово не найдено", show_alert=True)
+        return
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="✏️ К списку", callback_data="vocab:edit_list")],
+    ])
+    await callback.message.edit_text("🗑 <b>Слово удалено.</b>", reply_markup=kb, parse_mode="HTML")
+    await callback.answer("Удалено")
 
 
 # ═══════════════════════════════════════════════

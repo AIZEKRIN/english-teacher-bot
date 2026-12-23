@@ -47,7 +47,7 @@ def vocab_menu() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
             [KeyboardButton(text="📋 Мои слова"), KeyboardButton(text="🔄 Повторение")],
-            [KeyboardButton(text="➕ Добавить слово")],
+            [KeyboardButton(text="➕ Добавить слово"), KeyboardButton(text="✏️ Редактировать")],
             [KeyboardButton(text="🔙 Назад")],
         ],
         resize_keyboard=True,
@@ -62,6 +62,15 @@ def add_word_keyboard() -> ReplyKeyboardMarkup:
         ],
         resize_keyboard=True,
     )
+
+
+def edit_word_keyboard(allow_skip: bool = False) -> ReplyKeyboardMarkup:
+    """Клавиатура ввода при редактировании слова (⏭ Пропустить — очистить)."""
+    rows = []
+    if allow_skip:
+        rows.append([KeyboardButton(text="⏭ Пропустить")])
+    rows.append([KeyboardButton(text="❌ Отмена")])
+    return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
 
 
 def quality_keyboard() -> ReplyKeyboardMarkup:

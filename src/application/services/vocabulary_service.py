@@ -32,3 +32,33 @@ class VocabularyService:
         """Обновить интервал повторения по алгоритму SM-2."""
         async with self._uow:
             await self._uow.vocabulary.update_sm2(word_id, quality)
+
+    async def get_word(self, word_id: int, user_id: int):
+        """Слово по id (в рамках пользователя)."""
+        return await self._uow.vocabulary.get_word(word_id, user_id)
+
+    async def update_word(
+        self,
+        word_id: int,
+        user_id: int,
+        *,
+        word: str | None = None,
+        translation: str | None = None,
+        set_context: bool = False,
+        context: str | None = None,
+    ):
+        """Изменить слово/перевод/контекст."""
+        async with self._uow:
+            return await self._uow.vocabulary.update_word(
+                word_id,
+                user_id,
+                word=word,
+                translation=translation,
+                set_context=set_context,
+                context=context,
+            )
+
+    async def delete_word(self, word_id: int, user_id: int) -> bool:
+        """Удалить слово из словаря."""
+        async with self._uow:
+            return await self._uow.vocabulary.delete_word(word_id, user_id)
