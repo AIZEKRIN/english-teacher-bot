@@ -38,6 +38,9 @@ class FakeAIService:
     async def record_tts(self, user_id, chars):
         pass
 
+    async def quota_status(self, user_id):
+        return {"used": 0, "limit": 20, "remaining": 20}
+
 
 def _user_service() -> MagicMock:
     us = MagicMock()
@@ -76,7 +79,7 @@ async def test_ai_main_shows_menu():
     state = _fsm()
     await state.set_state(ai_chat.AIChatFSM.free_chat)
     msg = _message()
-    await ai_chat.ai_main(msg, state)
+    await ai_chat.ai_main(msg, state, FakeAIService())
     assert await state.get_state() is None
     assert "AI-чат" in msg.answer.await_args.args[0]
 
@@ -118,7 +121,7 @@ async def test_free_chat_back_returns_to_menu():
     state = _fsm()
     await state.set_state(ai_chat.AIChatFSM.free_chat)
     msg = _message()
-    await ai_chat.free_chat_back(msg, state)
+    await ai_chat.free_chat_back(msg, state, FakeAIService())
     assert await state.get_state() is None
     assert "AI-чат" in msg.answer.await_args.args[0]
 
@@ -187,7 +190,7 @@ async def test_essay_voice_prompts_text():
 
 async def test_back_handler_without_state_shows_main_menu():
     msg = _message()
-    await ai_chat.back_handler(msg, _fsm())
+    await ai_chat.back_handler(msg, _fsm(), FakeAIService())
     assert "Главное меню" in msg.answer.await_args.args[0]
 
 
@@ -195,9 +198,66 @@ async def test_back_handler_with_state_returns_to_ai_menu():
     state = _fsm()
     await state.set_state(ai_chat.AIChatFSM.free_chat)
     msg = _message()
-    await ai_chat.back_handler(msg, state)
+    await ai_chat.back_handler(msg, state, FakeAIService())
     assert await state.get_state() is None
     assert "AI-чат" in msg.answer.await_args.args[0]
+
+
+# ─── Кнопки под ответом: 🔊 / 🔁 / 📥 ───
+
+def _callback(data: str = "ai:tts") -> MagicMock:
+    cb = MagicMock()
+    cb.data = data
+    cb.from_user = MagicMock(id=USER_ID)
+    cb.answer = AsyncMock()
+    cb.message = MagicMock()
+    cb.message.chat = MagicMock(id=USER_ID)
+    cb.message.answer = AsyncMock()
+    cb.message.answer_voice = AsyncMock()
+    cb.message.bot = MagicMock()
+    cb.message.bot.send_chat_action = AsyncMock()
+    return cb
+
+
+async def test_ai_save_prompts_format():
+    state = _fsm()
+    cb = _callback("ai:save")
+    await ai_chat.ai_save(cb, state)
+    assert await state.get_state() == ai_chat.AIChatFSM.save_word.state
+    cb.message.answer.assert_awaited()
+
+
+async def test_ai_save_word_parses_and_saves():
+    state = _fsm()
+    await state.set_state(ai_chat.AIChatFSM.save_word)
+    vocab = MagicMock()
+    vocab.add_word = AsyncMock()
+    us = _user_service()
+    us.award_xp = AsyncMock()
+    msg = _message(text="cat — кот")
+    await ai_chat.ai_save_word(msg, state, vocab, us)
+    vocab.add_word.assert_awaited()
+    assert vocab.add_word.await_args.args[1] == "cat"
+    assert vocab.add_word.await_args.args[2] == "кот"
+    assert await state.get_state() is None
+
+
+async def test_ai_save_word_bad_format_warns():
+    state = _fsm()
+    await state.set_state(ai_chat.AIChatFSM.save_word)
+    vocab = MagicMock()
+    vocab.add_word = AsyncMock()
+    msg = _message(text="justoneword")
+    await ai_chat.ai_save_word(msg, state, vocab, _user_service())
+    vocab.add_word.assert_not_awaited()
+    assert "формат" in msg.answer.await_args.args[0]
+
+
+async def test_ai_tts_requires_last_answer():
+    state = _fsm()
+    cb = _callback("ai:tts")
+    await ai_chat.ai_tts(cb, state, MagicMock(), FakeAIService())
+    assert cb.answer.await_args.kwargs.get("show_alert") is True
 
 
 # ─── _call_ai / _record_usage ───

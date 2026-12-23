@@ -7,12 +7,13 @@ from html import escape as html_escape
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import FSInputFile, Message
+from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from dishka.integrations.aiogram import FromDishka
 
 from src.application.services.ai_service import AIService
 from src.application.services.roleplay_scenes import scene_labels
 from src.application.services.user_service import UserService
+from src.application.services.vocabulary_service import VocabularyService
 from src.infrastructure.voice.stt_service import STTService
 from src.infrastructure.voice.tts_service import TTSService
 from src.infrastructure.voice.utils import to_wav_16k
@@ -33,6 +34,7 @@ class AIChatFSM(StatesGroup):
     free_chat = State()
     roleplay = State()
     essay_check = State()
+    save_word = State()
 
 
 def _clean_markdown(text: str) -> str:
@@ -151,15 +153,30 @@ async def _record_usage(ai_service: AIService, user_id: int, usage: dict) -> Non
         logger.exception("AI usage accounting failed for user %s", user_id)
 
 
+def _ai_answer_kb() -> InlineKeyboardMarkup:
+    """Кнопки под ответом ИИ: озвучить, ещё вариант, в словарь."""
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="🔊 Озвучить", callback_data="ai:tts"),
+        InlineKeyboardButton(text="🔁 Ещё", callback_data="ai:more"),
+        InlineKeyboardButton(text="📥 В словарь", callback_data="ai:save"),
+    ]])
+
+
 @router.message(F.text == "🤖 AI-чат")
-async def ai_main(message: Message, state: FSMContext):
+async def ai_main(message: Message, state: FSMContext, ai_service: FromDishka[AIService]):
     await state.clear()
+    try:
+        q = await ai_service.quota_status(message.from_user.id)
+        quota_line = f"\n\n🔋 Запросов сегодня: <b>{q['remaining']}</b> из {q['limit']}"
+    except Exception:
+        quota_line = ""
     await message.answer(
         "🤖 <b>AI-чат</b>\n\n"
         "Выбери режим:\n"
         "• <b>Свободный чат</b> — общайся с ИИ на любую тему (можно голосом!)\n"
         "• <b>Ролевая игра</b> — тренируй диалоги в сценках (можно голосом!)\n"
-        "• <b>Проверка эссе</b> — отправь текст, получи разбор ошибок",
+        "• <b>Проверка эссе</b> — отправь текст, получи разбор ошибок"
+        f"{quota_line}",
         reply_markup=ai_menu(),
         parse_mode="HTML",
     )
@@ -182,9 +199,9 @@ async def free_chat_start(message: Message, state: FSMContext):
 
 
 @router.message(AIChatFSM.free_chat, F.text == "🔙 Назад")
-async def free_chat_back(message: Message, state: FSMContext):
+async def free_chat_back(message: Message, state: FSMContext, ai_service: FromDishka[AIService]):
     await state.clear()
-    await ai_main(message, state)
+    await ai_main(message, state, ai_service)
 
 
 @router.message(AIChatFSM.free_chat, F.text)
@@ -217,6 +234,7 @@ async def free_chat_handler(
 
     await message.answer(
         f"🤖 <b>AI:</b>\n\n{_clean_markdown(response)}",
+        reply_markup=_ai_answer_kb(),
         parse_mode="HTML",
     )
     # Квота списывается только после успешной отправки ответа.
@@ -225,7 +243,7 @@ async def free_chat_handler(
     history.append({"role": "user", "content": message.text})
     history.append({"role": "assistant", "content": response})
     history = history[-20:]
-    await state.update_data(history=history)
+    await state.update_data(history=history, last_user=message.text, last_answer=response)
 
 
 @router.message(AIChatFSM.free_chat, F.voice)
@@ -256,6 +274,7 @@ async def free_chat_voice(
 
     await message.answer(
         f"🤖 <b>AI:</b>\n\n{_clean_markdown(response)}",
+        reply_markup=_ai_answer_kb(),
         parse_mode="HTML",
     )
     await _record_usage(ai_service, message.from_user.id, usage)
@@ -263,7 +282,7 @@ async def free_chat_voice(
     history.append({"role": "user", "content": text})
     history.append({"role": "assistant", "content": response})
     history = history[-20:]
-    await state.update_data(history=history)
+    await state.update_data(history=history, last_user=text, last_answer=response)
     # Дублируем ответ голосом
     await _send_voice_reply(message, response, tts_service, ai_service)
 
@@ -295,9 +314,9 @@ async def roleplay_scene(message: Message, state: FSMContext):
 
 
 @router.message(AIChatFSM.roleplay, F.text == "🔙 Назад")
-async def roleplay_back(message: Message, state: FSMContext):
+async def roleplay_back(message: Message, state: FSMContext, ai_service: FromDishka[AIService]):
     await state.clear()
-    await ai_main(message, state)
+    await ai_main(message, state, ai_service)
 
 
 @router.message(AIChatFSM.roleplay, F.text)
@@ -335,6 +354,7 @@ async def roleplay_handler(
 
     await message.answer(
         f"🎭 <b>Персонаж:</b>\n\n{_clean_markdown(response)}",
+        reply_markup=_ai_answer_kb(),
         parse_mode="HTML",
     )
     await _record_usage(ai_service, message.from_user.id, usage)
@@ -342,7 +362,7 @@ async def roleplay_handler(
     history.append({"role": "user", "content": user_text})
     history.append({"role": "assistant", "content": response})
     history = history[-20:]
-    await state.update_data(history=history)
+    await state.update_data(history=history, last_user=user_text, last_answer=response)
 
 
 @router.message(AIChatFSM.roleplay, F.voice)
@@ -376,6 +396,7 @@ async def roleplay_voice(
 
     await message.answer(
         f"🎭 <b>Персонаж:</b>\n\n{_clean_markdown(response)}",
+        reply_markup=_ai_answer_kb(),
         parse_mode="HTML",
     )
     await _record_usage(ai_service, message.from_user.id, usage)
@@ -383,7 +404,7 @@ async def roleplay_voice(
     history.append({"role": "user", "content": text})
     history.append({"role": "assistant", "content": response})
     history = history[-20:]
-    await state.update_data(history=history)
+    await state.update_data(history=history, last_user=text, last_answer=response)
     await _send_voice_reply(message, response, tts_service, ai_service)
 
 
@@ -403,9 +424,9 @@ async def essay_start(message: Message, state: FSMContext):
 
 
 @router.message(AIChatFSM.essay_check, F.text == "🔙 Назад")
-async def essay_back(message: Message, state: FSMContext):
+async def essay_back(message: Message, state: FSMContext, ai_service: FromDishka[AIService]):
     await state.clear()
-    await ai_main(message, state)
+    await ai_main(message, state, ai_service)
 
 
 @router.message(AIChatFSM.essay_check, F.text)
@@ -460,12 +481,112 @@ async def essay_voice(message: Message):
     )
 
 
+# ═══════════════════════════════════════════════
+# Кнопки под ответом ИИ: 🔊 Озвучить · 🔁 Ещё · 📥 В словарь
+# ═══════════════════════════════════════════════
+@router.callback_query(F.data == "ai:tts")
+async def ai_tts(
+    callback: CallbackQuery,
+    state: FSMContext,
+    tts_service: FromDishka[TTSService],
+    ai_service: FromDishka[AIService],
+) -> None:
+    data = await state.get_data()
+    answer = data.get("last_answer")
+    if not answer:
+        await callback.answer("Нечего озвучить", show_alert=True)
+        return
+    await callback.answer()
+    await _send_voice_reply(callback.message, answer, tts_service, ai_service)
+
+
+@router.callback_query(F.data == "ai:more")
+async def ai_more(
+    callback: CallbackQuery,
+    state: FSMContext,
+    ai_service: FromDishka[AIService],
+    user_service: FromDishka[UserService],
+) -> None:
+    data = await state.get_data()
+    last_user = data.get("last_user")
+    history = data.get("history", [])
+    if not last_user:
+        await callback.answer("Нет вопроса для повтора", show_alert=True)
+        return
+    await callback.answer()
+    await callback.message.bot.send_chat_action(callback.message.chat.id, "typing")
+    learner_context = await user_service.get_learning_context(callback.from_user.id)
+    usage: dict = {}
+    response = await _call_ai(
+        ai_service.chat(
+            "Дай ещё один вариант ответа или дополни примерами.",
+            history,
+            learner_context,
+            callback.from_user.id,
+            usage=usage,
+        ),
+        callback.message,
+    )
+    if response is None:
+        return
+    await callback.message.answer(
+        f"🤖 <b>AI:</b>\n\n{_clean_markdown(response)}",
+        reply_markup=_ai_answer_kb(),
+        parse_mode="HTML",
+    )
+    await _record_usage(ai_service, callback.from_user.id, usage)
+    history.append({"role": "assistant", "content": response})
+    history = history[-20:]
+    await state.update_data(history=history, last_answer=response)
+
+
+@router.callback_query(F.data == "ai:save")
+async def ai_save(callback: CallbackQuery, state: FSMContext) -> None:
+    await callback.answer()
+    await state.set_state(AIChatFSM.save_word)
+    await callback.message.answer(
+        "📥 <b>В словарь</b>\n\n"
+        "Отправь слово и перевод в формате:\n"
+        "<code>слово — перевод</code>\n\n"
+        "Например: <code>ubiquitous — повсеместный</code>",
+        reply_markup=back_to_ai_menu_kb(),
+        parse_mode="HTML",
+    )
+
+
+@router.message(AIChatFSM.save_word, F.text.not_in(["🔙 Назад"]))
+async def ai_save_word(
+    message: Message,
+    state: FSMContext,
+    vocab_service: FromDishka[VocabularyService],
+    user_service: FromDishka[UserService],
+) -> None:
+    import re
+
+    parts = re.split(r"\s*[—–:]\s*|\s+-\s+|\s+=\s+", message.text, maxsplit=1)
+    if len(parts) != 2 or not parts[0].strip() or not parts[1].strip():
+        await message.answer(
+            "⚠️ Нужен формат: <code>слово — перевод</code>. Попробуй ещё раз.",
+            parse_mode="HTML",
+        )
+        return
+    word, translation = parts[0].strip()[:200], parts[1].strip()[:200]
+    await vocab_service.add_word(message.from_user.id, word, translation)
+    await user_service.award_xp(message.from_user.id, 5)
+    await state.clear()
+    await message.answer(
+        f"✅ Добавлено: <b>{html_escape(word, quote=False)}</b> — {html_escape(translation, quote=False)}",
+        reply_markup=ai_menu(),
+        parse_mode="HTML",
+    )
+
+
 @router.message(F.text == "🔙 Назад")
-async def back_handler(message: Message, state: FSMContext):
+async def back_handler(message: Message, state: FSMContext, ai_service: FromDishka[AIService]):
     current = await state.get_state()
     if current is not None:
         await state.clear()
-        await ai_main(message, state)
+        await ai_main(message, state, ai_service)
     else:
         await message.answer(
             "👋 Главное меню.",

@@ -37,27 +37,41 @@ class AIService:
         async with self._uow:
             row = await self._uow.ai_usage.get_today(user_id)
             used = row.requests if row else 0
-            limit = self._settings.ai_free_daily_requests
-            if user_id in self._settings.admin_ids:
-                limit = self._settings.ai_premium_daily_requests
-            else:
-                # Premium-подписка (ручная выдача или оплата Stars) расширяет квоту.
-                user = await self._uow.users.get_by_telegram_id(user_id)
-                if user is not None and user.is_premium:
-                    until = user.premium_until
-                    if until is None:
-                        limit = self._settings.ai_premium_daily_requests
-                    else:
-                        from datetime import UTC, datetime
-
-                        if until.tzinfo is None:
-                            until = until.replace(tzinfo=UTC)
-                        if until > datetime.now(UTC):
-                            limit = self._settings.ai_premium_daily_requests
+            limit = await self._daily_limit(user_id)
             if used >= limit:
                 raise RuntimeError(
                     f"Дневной лимит AI исчерпан: {limit} запросов. Попробуй завтра."
                 )
+
+    async def _daily_limit(self, user_id: int) -> int:
+        """Дневной лимит AI-запросов (учитывает Premium и админов).
+
+        Требует открытой сессии (вызывать внутри async with self._uow).
+        """
+        if user_id in self._settings.admin_ids:
+            return self._settings.ai_premium_daily_requests
+        user = await self._uow.users.get_by_telegram_id(user_id)
+        if user is not None and user.is_premium:
+            until = user.premium_until
+            if until is None:
+                return self._settings.ai_premium_daily_requests
+            from datetime import UTC, datetime
+
+            if until.tzinfo is None:
+                until = until.replace(tzinfo=UTC)
+            if until > datetime.now(UTC):
+                return self._settings.ai_premium_daily_requests
+        return self._settings.ai_free_daily_requests
+
+    async def quota_status(self, user_id: int) -> dict:
+        """Остаток дневной квоты AI для показа пользователю."""
+        if self._uow is None or self._settings is None:
+            return {"used": 0, "limit": 0, "remaining": 0}
+        async with self._uow:
+            row = await self._uow.ai_usage.get_today(user_id)
+            used = row.requests if row else 0
+            limit = await self._daily_limit(user_id)
+        return {"used": used, "limit": limit, "remaining": max(0, limit - used)}
 
     async def record_success(
         self,
