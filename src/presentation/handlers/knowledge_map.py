@@ -2,7 +2,8 @@ from aiogram import F, Router
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from dishka.integrations.aiogram import FromDishka
 
-from src.application.services import AdaptiveLearningService
+from src.application.services import AdaptiveLearningService, AssessmentService
+from src.application.services.lesson_selection import pick_lessons_for_user
 
 router = Router(name="knowledge_map")
 
@@ -95,8 +96,14 @@ async def knowledge_map_page(callback: CallbackQuery, adaptive_service: FromDish
 
 
 @router.callback_query(F.data == "knowledge:next")
-async def next_learning(callback: CallbackQuery, adaptive_service: FromDishka[AdaptiveLearningService]) -> None:
-    lessons = await adaptive_service.recommend_lessons(callback.from_user.id, limit=3)
+async def next_learning(
+    callback: CallbackQuery,
+    adaptive_service: FromDishka[AdaptiveLearningService],
+    assessment_service: FromDishka[AssessmentService],
+) -> None:
+    _profile, _level, lessons = await pick_lessons_for_user(
+        callback.from_user.id, assessment_service, adaptive_service, limit=3
+    )
     if not lessons:
         await callback.answer("Пока нет доступных рекомендаций", show_alert=True)
         return

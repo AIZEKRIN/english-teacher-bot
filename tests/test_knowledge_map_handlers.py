@@ -59,6 +59,13 @@ def _fake_adaptive(points, summary=SUMMARY, recommendations=None):
     return svc
 
 
+def _fake_assessment(level=None, recommended=None):
+    svc = MagicMock()
+    svc.get_profile = AsyncMock(return_value=SimpleNamespace(cefr_level=level) if level else None)
+    svc.recommended_lessons = AsyncMock(return_value=recommended or [])
+    return svc
+
+
 async def test_show_knowledge_map_renders_first_page():
     msg = MagicMock()
     msg.from_user = MagicMock(id=100)
@@ -105,8 +112,8 @@ async def test_next_learning_lists_recommendations():
     cb.answer = AsyncMock()
     cb.message = MagicMock()
     cb.message.answer = AsyncMock()
-    lessons = [SimpleNamespace(title="Reported speech", level="B2")]
-    await next_learning(cb, _fake_adaptive([], recommendations=lessons))
+    lessons = [SimpleNamespace(title="Reported speech", level="B2", order_num=1)]
+    await next_learning(cb, _fake_adaptive([], recommendations=lessons), _fake_assessment(level="B2"))
     assert "Reported speech" in cb.message.answer.await_args.args[0]
 
 
@@ -114,5 +121,21 @@ async def test_next_learning_alerts_when_empty():
     cb = MagicMock()
     cb.from_user = MagicMock(id=100)
     cb.answer = AsyncMock()
-    await next_learning(cb, _fake_adaptive([], recommendations=[]))
+    await next_learning(cb, _fake_adaptive([], recommendations=[]), _fake_assessment(level="A2"))
     assert cb.answer.await_args.kwargs.get("show_alert") is True
+
+
+async def test_next_learning_not_above_level():
+    cb = MagicMock()
+    cb.from_user = MagicMock(id=100)
+    cb.answer = AsyncMock()
+    cb.message = MagicMock()
+    cb.message.answer = AsyncMock()
+    lessons = [
+        SimpleNamespace(title="A2 lesson", level="A2", order_num=1),
+        SimpleNamespace(title="C1 too high", level="C1", order_num=2),
+    ]
+    await next_learning(cb, _fake_adaptive([], recommendations=lessons), _fake_assessment(level="A2"))
+    text = cb.message.answer.await_args.args[0]
+    assert "A2 lesson" in text
+    assert "C1 too high" not in text

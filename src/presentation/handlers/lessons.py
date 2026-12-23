@@ -15,6 +15,7 @@ from src.application.services import (
 )
 from src.application.services.lesson_ai import explain_mistake
 from src.application.services.lesson_content_service import LessonContentService
+from src.application.services.lesson_selection import pick_lessons_for_user
 from src.infrastructure.ai.ai_client import AIClient
 
 router = Router(name="lessons")
@@ -96,34 +97,6 @@ def _lessons_text_and_keyboard(lessons):
 # ═══════════════════════════════════════════════
 # Список уроков (с учётом уровня: никогда выше)
 # ═══════════════════════════════════════════════
-CEFR_ORDER = ("A1", "A2", "B1", "B2", "C1", "C2")
-
-
-def _level_idx(level: str) -> int:
-    """Индекс уровня CEFR (неизвестный/пустой → A2)."""
-    return CEFR_ORDER.index(level) if level in CEFR_ORDER else CEFR_ORDER.index("A2")
-
-
-async def _pick_lessons_for_user(user_id, assessment_service, adaptive_service, limit: int = 5):
-    """Уроки не выше уровня ученика: сначала его уровень, затем ниже.
-
-    Жёстко отсекаем уроки выше уровня — независимо от алгоритма рекомендаций.
-    """
-    profile = await assessment_service.get_profile(user_id)
-    user_level = profile.cefr_level if profile else "A2"
-    max_idx = _level_idx(user_level)
-
-    candidates = await adaptive_service.recommend_lessons(user_id, limit=limit * 3)
-    if not candidates:
-        candidates = await assessment_service.recommended_lessons(user_id)
-
-    lessons = [l for l in candidates if _level_idx(getattr(l, "level", "A2")) <= max_idx]
-    lessons.sort(
-        key=lambda l: (abs(_level_idx(getattr(l, "level", "A2")) - max_idx), getattr(l, "order_num", 0))
-    )
-    return profile, user_level, lessons[:limit]
-
-
 @router.message(F.text == "📚 Уроки")
 async def show_lessons(
     message: Message,
@@ -131,7 +104,7 @@ async def show_lessons(
     adaptive_service: FromDishka[AdaptiveLearningService],
 ) -> None:
     """Показывает уроки уровня ученика и ниже (никогда выше)."""
-    _profile, user_level, lessons = await _pick_lessons_for_user(
+    _profile, user_level, lessons = await pick_lessons_for_user(
         message.from_user.id, assessment_service, adaptive_service
     )
 
@@ -211,7 +184,7 @@ async def back_to_lessons(
     adaptive_service: FromDishka[AdaptiveLearningService],
 ) -> None:
     """Возвращает к списку уроков (тоже с учётом уровня)."""
-    _profile, user_level, lessons = await _pick_lessons_for_user(
+    _profile, user_level, lessons = await pick_lessons_for_user(
         callback.from_user.id, assessment_service, adaptive_service
     )
     if not lessons:
