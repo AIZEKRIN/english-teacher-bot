@@ -175,6 +175,22 @@ async def pronunciation_next(
     await _send_phrase(callback.message, state, tts_service, level)
 
 
+@router.callback_query(F.data == "pron:start")
+async def pronunciation_start_cb(
+    callback,
+    state: FSMContext,
+    tts_service: FromDishka[TTSService],
+    assessment_service: FromDishka[AssessmentService],
+) -> None:
+    """Старт тренажёра произношения из кнопки (план дня/напоминание)."""
+    await callback.answer()
+    profile = await assessment_service.get_profile(callback.from_user.id)
+    level = profile.cefr_level if profile else "A2"
+    if level in ("C1", "C2"):
+        level = "B2"
+    await _send_phrase(callback.message, state, tts_service, level)
+
+
 @router.callback_query(F.data == "pron:repeat")
 async def pronunciation_repeat(callback, state: FSMContext, tts_service: FromDishka[TTSService]) -> None:
     await callback.answer()

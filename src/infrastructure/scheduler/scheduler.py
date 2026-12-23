@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
+from html import escape
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramRetryAfter
@@ -167,6 +168,56 @@ async def send_daily_word(bot: Bot, session_factory) -> None:
             failed += 1
             logger.warning("SCHED: слово дня не доставлено %d: %s", uid, e)
     logger.info("SCHED: слово дня отправлено %d пользователям (ошибок: %d)", sent, failed)
+
+
+def _render_daily_plan(plan: dict) -> tuple[str, InlineKeyboardMarkup]:
+    """Текст и кнопки персонального «Плана на сегодня» (для рассылки 8:00)."""
+    lines = ["📅 <b>Твой план на сегодня</b>", ""]
+    if plan["due_words"]:
+        lines.append(f"🧠 Повтори слова: <b>{plan['due_words']}</b> ждут")
+    else:
+        lines.append("🧠 Слова на сегодня повторены ✅")
+    lesson = plan.get("lesson")
+    if lesson:
+        lines.append(f"📚 Урок дня: <b>{escape(lesson.title)}</b> ({escape(lesson.level)})")
+    lines.append("🎙 Потренируй произношение")
+    lines += ["", "<b>🎯 Квесты дня:</b>"]
+    for q in plan["quests"]:
+        mark = "✅" if q.completed else f"{q.current}/{q.target}"
+        lines.append(f"{'✅' if q.completed else '⬜'} {escape(q.description)} — {mark} (+{q.reward_xp} XP)")
+    lines += ["", "Маленький шаг каждый день — и уровень растёт 🚀"]
+
+    buttons = []
+    if plan["due_words"]:
+        buttons.append([InlineKeyboardButton(text="🔄 Повторить слова", callback_data="vocab:review")])
+    if lesson:
+        buttons.append([InlineKeyboardButton(text=f"📚 {lesson.title}"[:30], callback_data=f"lesson:{lesson.id}")])
+    buttons.append([InlineKeyboardButton(text="🎙 Произношение", callback_data="pron:start")])
+    return "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+async def send_daily_plans(bot: Bot, session_factory) -> None:
+    """Ежедневно в 8:00 — персональный «План на сегодня» (по принципу слова дня).
+
+    Помогает не останавливаться: напоминает про слова, урок, произношение и квесты.
+    """
+    from src.application.services.engagement_service import EngagementService
+
+    async with session_factory() as session:
+        user_ids = await UnitOfWork(session).users.get_all_user_ids()
+
+    sent, failed = 0, 0
+    for uid in user_ids:
+        try:
+            async with session_factory() as session:
+                plan = await EngagementService(UnitOfWork(session)).daily_plan(uid)
+            text, kb = _render_daily_plan(plan)
+            await _send_throttled(bot, uid, text, reply_markup=kb, parse_mode="HTML")
+            sent += 1
+        except Exception as e:
+            failed += 1
+            logger.warning("SCHED: план дня не доставлен %d: %s", uid, e)
+    logger.info("SCHED: план дня отправлен %d пользователям (ошибок: %d)", sent, failed)
 
 
 async def send_weekly_reports(bot: Bot, session_factory) -> None:
@@ -504,7 +555,18 @@ def create_scheduler(bot: Bot, session_factory) -> AsyncIOScheduler:
         replace_existing=True,
     )
 
-    logger.info("SCHED: планировщик настроен (слово дня 9:00, напоминания о повторении 19:00, восстановление дуэлей каждый час, отчёт вс 20:00 МСК)")
+    scheduler.add_job(
+        send_daily_plans,
+        "cron",
+        hour=8,
+        minute=0,
+        args=[bot, session_factory],
+        id="daily_plan",
+        name="План дня 8:00",
+        replace_existing=True,
+    )
+
+    logger.info("SCHED: планировщик настроен (план дня 8:00, слово дня 9:00, напоминания о повторении 19:00, восстановление дуэлей каждый час, отчёт вс 20:00 МСК)")
     _set_scheduler(scheduler)
     return scheduler
 

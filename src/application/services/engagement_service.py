@@ -45,7 +45,13 @@ class EngagementService:
         from src.application.services.adaptive_learning_service import AdaptiveLearningService
 
         adaptive = AdaptiveLearningService(self._uow)
-        lessons = await adaptive.recommend_lessons(user_id, limit=1)
+        from src.application.services.assessment_service import AssessmentService
+        from src.application.services.lesson_selection import pick_lessons_for_user
+
+        _profile, _level, lessons = await pick_lessons_for_user(
+            user_id, AssessmentService(self._uow), adaptive, limit=1
+        )
+        # урок дня уже выбран с учётом уровня (pick_lessons_for_user)
         quests = await self.ensure_daily_quests(user_id)
         return {
             "due_words": due_words,

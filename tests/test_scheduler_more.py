@@ -69,9 +69,45 @@ def test_create_scheduler_registers_jobs_and_snapshot():
     ids = {job.id for job in scheduler.get_jobs()}
     assert {
         "daily_word", "duel_recovery", "review_reminders", "reactivation",
-        "tournament_finish", "premium_expiry", "weekly_report",
+        "tournament_finish", "premium_expiry", "weekly_report", "daily_plan",
     } <= ids
 
     snapshot = sched.get_scheduler_snapshot()
-    assert len(snapshot) == 7
+    assert len(snapshot) == 8
     assert all({"id", "name", "next_run_time"} <= set(item) for item in snapshot)
+
+
+# ─── План дня ───
+
+def test_render_daily_plan_has_text_and_buttons():
+    from types import SimpleNamespace
+
+    plan = {
+        "due_words": 3,
+        "lesson": SimpleNamespace(id=7, title="Future plans", level="A2"),
+        "quests": [
+            SimpleNamespace(completed=False, current=1, target=5, description="Повтори 5 слов", reward_xp=15),
+        ],
+    }
+    text, kb = sched._render_daily_plan(plan)
+    assert "план на сегодня" in text
+    assert "3" in text and "Future plans" in text
+    callbacks = [b.callback_data for row in kb.inline_keyboard for b in row]
+    assert {"vocab:review", "lesson:7", "pron:start"} <= set(callbacks)
+
+
+def test_render_daily_plan_without_words_or_lesson():
+    plan = {"due_words": 0, "lesson": None, "quests": []}
+    text, kb = sched._render_daily_plan(plan)
+    assert "Слова на сегодня повторены" in text
+    callbacks = [b.callback_data for row in kb.inline_keyboard for b in row]
+    assert "vocab:review" not in callbacks
+    assert "pron:start" in callbacks
+
+
+async def test_send_daily_plans_broadcasts(uow, user_service, session_factory, monkeypatch):
+    monkeypatch.setattr(sched.asyncio, "sleep", AsyncMock())
+    await user_service.register(100, "a", "A")
+    bot = _bot()
+    await sched.send_daily_plans(bot, session_factory)
+    assert bot.send_message.await_count == 1

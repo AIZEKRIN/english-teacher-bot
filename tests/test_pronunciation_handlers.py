@@ -228,3 +228,14 @@ async def test_translate_without_phrase_alerts():
     await pr.pronunciation_translate(cb, _fsm())
     cb.message.edit_text.assert_not_awaited()
     assert cb.answer.await_args.kwargs.get("show_alert") is True
+
+# ─── Старт из кнопки (план дня/напоминание) ───
+
+async def test_start_cb_from_callback():
+    state = _fsm()
+    cb = _callback()
+    await pr.pronunciation_start_cb(cb, state, _tts(), _assessment())
+    assert await state.get_state() == pr.PronunciationFSM.waiting_voice.state
+    cb.message.answer.assert_awaited()
+    cb.answer.assert_awaited()
+
