@@ -14,6 +14,7 @@ def main_menu(stage: str = "graduate") -> ReplyKeyboardMarkup:
             [KeyboardButton(text="📚 Уроки"), KeyboardButton(text="🎙 Произношение")],
             [KeyboardButton(text="🤖 AI-чат"), KeyboardButton(text="🧠 Словарь")],
             [KeyboardButton(text="📅 План дня"), KeyboardButton(text="👤 Профиль")],
+            [KeyboardButton(text="🔗 Пригласить друга")],
             [KeyboardButton(text="✨ Все возможности")],
         ]
     elif stage in ("tested", "lesson_done"):
@@ -23,6 +24,7 @@ def main_menu(stage: str = "graduate") -> ReplyKeyboardMarkup:
             [KeyboardButton(text="🎯 Дуэли"), KeyboardButton(text="🧩 Грамматика-квиз")],
             [KeyboardButton(text="🎵 Песни"), KeyboardButton(text="🗝️ Escape Room")],
             [KeyboardButton(text="📅 План дня"), KeyboardButton(text="👤 Профиль")],
+            [KeyboardButton(text="🔗 Пригласить друга")],
             [KeyboardButton(text="✨ Все возможности")],
         ]
     else:
@@ -35,7 +37,7 @@ def main_menu(stage: str = "graduate") -> ReplyKeyboardMarkup:
             [KeyboardButton(text="🧠 Knowledge Map"), KeyboardButton(text="📊 Прогресс")],
             [KeyboardButton(text="🏆 Топ"), KeyboardButton(text="⭐ Купить Premium")],
             [KeyboardButton(text="🎙 Произношение"), KeyboardButton(text="📅 План дня")],
-            [KeyboardButton(text="👑 Лига Чемпионов")],
+            [KeyboardButton(text="👑 Лига Чемпионов"), KeyboardButton(text="🔗 Пригласить друга")],
         ]
     return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
 

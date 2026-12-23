@@ -95,3 +95,14 @@ async def test_get_ref_link_contains_ref_id(uow, user_service):
     cb.message.answer = AsyncMock()
     await pf.get_ref_link(cb, user_service)
     assert "ref_100" in cb.message.answer.await_args.args[0]
+
+
+async def test_invite_friend_menu_button_shows_ref_link(uow, user_service):
+    await user_service.register(USER_ID, "u", "U")
+    msg = MagicMock()
+    msg.from_user = MagicMock(id=USER_ID)
+    msg.bot = MagicMock()
+    msg.bot.get_me = AsyncMock(return_value=SimpleNamespace(username="english_bot"))
+    msg.answer = AsyncMock()
+    await pf.invite_friend(msg, user_service)
+    assert "ref_100" in msg.answer.await_args.args[0]

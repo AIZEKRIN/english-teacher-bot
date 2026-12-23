@@ -143,26 +143,36 @@ async def show_profile(
         )
 
 
+def _ref_text(username: str, user_id: int, referrals: int) -> str:
+    link = f"https://t.me/{username}?start=ref_{user_id}"
+    return (
+        "🔗 <b>Твоя ссылка-приглашение:</b>\n\n"
+        f"<code>{link}</code>\n\n"
+        f"👥 Ты уже пригласил <b>{referrals}</b> друзей!\n"
+        "За каждого друга — по <b>+100 XP</b> вам обоим! 🎁"
+    )
+
+
+@router.message(F.text == "🔗 Пригласить друга")
+async def invite_friend(message: Message, user_service: FromDishka[UserService]) -> None:
+    """Отдельная кнопка меню «Пригласить друга»: показывает реферальную ссылку."""
+    profile = await user_service.get_profile(message.from_user.id)
+    referrals = profile["user"].referrals_count if profile else 0
+    bot_info = await message.bot.get_me()
+    await message.answer(_ref_text(bot_info.username, message.from_user.id, referrals), parse_mode="HTML")
+
+
 @router.callback_query(F.data == "profile_ref_link")
 async def get_ref_link(
     callback: CallbackQuery,
     user_service: FromDishka[UserService],
 ) -> None:
-    """Реферальная ссылка."""
+    """Реферальная ссылка (кнопка из профиля)."""
     user_id = callback.from_user.id
     profile = await user_service.get_profile(user_id)
     referrals = profile["user"].referrals_count if profile else 0
-
     bot_info = await callback.bot.get_me()
-    link = f"https://t.me/{bot_info.username}?start=ref_{user_id}"
-
-    await callback.message.answer(
-        "🔗 <b>Твоя реферальная ссылка:</b>\n\n"
-        f"<code>{link}</code>\n\n"
-        f"👥 Ты уже пригласил <b>{referrals}</b> друзей!\n"
-        "За каждого друга — по <b>+100 XP</b> вам обоим! 🎁",
-        parse_mode="HTML",
-    )
+    await callback.message.answer(_ref_text(bot_info.username, user_id, referrals), parse_mode="HTML")
     await callback.answer()
 
 
