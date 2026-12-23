@@ -20,7 +20,7 @@ class AssessmentFSM(StatesGroup):
 
 def _start_keyboard(has_profile: bool = False) -> InlineKeyboardMarkup:
     rows = [[InlineKeyboardButton(
-        text="🔄 Пройти диагностику заново" if has_profile else "🧭 Определить мой уровень",
+        text="🔄 Пройти заново" if has_profile else "🧭 Определить мой уровень",
         callback_data="assessment:retake" if has_profile else "assessment:start",
     )]]
     if not has_profile:

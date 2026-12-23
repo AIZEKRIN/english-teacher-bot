@@ -161,7 +161,7 @@ async def show_lesson_detail(
     # Telegram-лимит 4096: длинные уроки режем на части.
     keyboard = InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="📝 Пройти тест (5 вопросов)", callback_data=f"test:{lesson.id}")],
+            [InlineKeyboardButton(text="📝 Пройти тест", callback_data=f"test:{lesson.id}")],
             [InlineKeyboardButton(text="🔙 Назад к урокам", callback_data="back:lessons")],
         ]
     )

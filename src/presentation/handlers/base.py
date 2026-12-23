@@ -68,7 +68,7 @@ async def cmd_start(
         from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
         kb = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="🚀 Попробовать прямо сейчас (60 сек)", callback_data="ob:demo")],
+            [InlineKeyboardButton(text="🚀 Попробовать (60 сек)", callback_data="ob:demo")],
             [InlineKeyboardButton(text="Я уже умею, к меню →", callback_data="ob:full")],
         ])
         await message.answer(
