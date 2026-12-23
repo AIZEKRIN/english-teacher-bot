@@ -48,6 +48,7 @@ def vocab_menu() -> ReplyKeyboardMarkup:
         keyboard=[
             [KeyboardButton(text="📋 Мои слова"), KeyboardButton(text="🔄 Повторение")],
             [KeyboardButton(text="➕ Добавить слово"), KeyboardButton(text="✏️ Редактировать")],
+            [KeyboardButton(text="🔍 Найти слово")],
             [KeyboardButton(text="🔙 Назад")],
         ],
         resize_keyboard=True,

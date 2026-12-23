@@ -13,6 +13,10 @@ class VocabularyService:
         """Все слова пользователя (раздел «Мои слова»)."""
         return await self._uow.vocabulary.get_user_words(user_id, limit)
 
+    async def search_words(self, user_id: int, query: str, limit: int = 20):
+        """Поиск слов/переводов по подстроке."""
+        return await self._uow.vocabulary.search_words(user_id, query, limit)
+
     async def count_words(self, user_id: int) -> int:
         """Всего слов в словаре пользователя."""
         return await self._uow.vocabulary.count_words(user_id)

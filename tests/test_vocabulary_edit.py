@@ -129,3 +129,41 @@ async def test_another_user_cannot_touch_word(uow):
     assert await svc.get_word(wid, 999) is None
     assert await svc.update_word(wid, 999, translation="x") is None
     assert await svc.delete_word(wid, 999) is False
+
+
+# ─── Поиск и пагинация ───
+
+async def test_search_words_finds_by_word_and_translation(uow):
+    svc = VocabularyService(uow)
+    await _seed_word(uow, word="cat", translation="кот")
+    await _seed_word(uow, word="dog", translation="собака")
+    assert [w.word for w in await svc.search_words(USER_ID, "cat")] == ["cat"]
+    assert [w.word for w in await svc.search_words(USER_ID, "собак")] == ["dog"]
+
+
+async def test_my_words_paginates_with_edit_buttons(uow):
+    svc = VocabularyService(uow)
+    for i in range(12):
+        await _seed_word(uow, word=f"w{i:02d}", translation="x")
+    msg = _message()
+    await vocab.my_words(msg, svc)
+    kb = msg.answer.await_args.kwargs["reply_markup"]
+    callbacks = [b.callback_data for row in kb.inline_keyboard for b in row]
+    assert any(c.startswith("vocab:edit:") for c in callbacks)
+    assert "vocab:list:1" in callbacks  # 12 слов → 2 страницы
+
+
+async def test_search_do_shows_results(uow):
+    await _seed_word(uow, word="cat", translation="кот")
+    state = _fsm()
+    msg = _message(text="cat")
+    await vocab.search_do(msg, state, VocabularyService(uow))
+    assert "Найдено" in msg.answer.await_args.args[0]
+    assert await state.get_state() is None
+
+
+async def test_search_do_no_results(uow):
+    state = _fsm()
+    msg = _message(text="zzz")
+    await vocab.search_do(msg, state, VocabularyService(uow))
+    assert "Ничего не найдено" in msg.answer.await_args.args[0]

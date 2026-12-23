@@ -35,6 +35,23 @@ class VocabularyRepository:
         )
         return list(result.scalars().all())
 
+    async def search_words(self, user_id: int, query: str, limit: int = 20) -> list[VocabularyWordORM]:
+        """Поиск слов/переводов пользователя по подстроке (без учёта регистра)."""
+        needle = f"%{query.strip().lower()}%"
+        result = await self._session.execute(
+            select(VocabularyWordORM)
+            .where(
+                VocabularyWordORM.user_id == user_id,
+                or_(
+                    func.lower(VocabularyWordORM.word).like(needle),
+                    func.lower(VocabularyWordORM.translation).like(needle),
+                ),
+            )
+            .order_by(VocabularyWordORM.word)
+            .limit(limit)
+        )
+        return list(result.scalars().all())
+
     async def count_due_words(self, user_id: int) -> int:
         """Сколько слов пользователя ждут повторения прямо сейчас."""
         result = await self._session.execute(

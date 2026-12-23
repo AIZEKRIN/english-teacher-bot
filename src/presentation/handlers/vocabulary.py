@@ -38,12 +38,47 @@ class EditWordFSM(StatesGroup):
     editing = State()
 
 
+class SearchFSM(StatesGroup):
+    query = State()
+
+
+LIST_PAGE_SIZE = 10
+
+
 _EDIT_FIELDS = {"word": "слово", "translation": "перевод", "context": "контекст"}
 
 
 def _short(text: str, limit: int = 26) -> str:
     text = str(text)
     return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def _words_page(words, total: int, due: int, page: int = 0) -> tuple[str, InlineKeyboardMarkup]:
+    """Страница словаря: нумерованный список + кнопки правки + навигация."""
+    pages = max(1, (total + LIST_PAGE_SIZE - 1) // LIST_PAGE_SIZE)
+    page = min(max(page, 0), pages - 1)
+    chunk = words[page * LIST_PAGE_SIZE:(page + 1) * LIST_PAGE_SIZE]
+
+    lines = ["📋 <b>Твой словарь</b>", ""]
+    lines.append(f"Всего слов: <b>{total}</b> · 🔄 На повторение: <b>{due}</b>")
+    if pages > 1:
+        lines.append(f"<i>Страница {page + 1}/{pages}</i>")
+    lines.append("")
+    for i, w in enumerate(chunk, page * LIST_PAGE_SIZE + 1):
+        lines.append(f"{i}. <b>{html_escape(w.word, quote=False)}</b> — {html_escape(w.translation, quote=False)}")
+
+    buttons = [
+        [InlineKeyboardButton(text=f"✏️ {_short(w.word, 20)}", callback_data=f"vocab:edit:{w.id}")]
+        for w in chunk
+    ]
+    nav = []
+    if page > 0:
+        nav.append(InlineKeyboardButton(text="⬅️", callback_data=f"vocab:list:{page - 1}"))
+    if page < pages - 1:
+        nav.append(InlineKeyboardButton(text="➡️", callback_data=f"vocab:list:{page + 1}"))
+    if nav:
+        buttons.append(nav)
+    return "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=buttons)
 
 
 def _edit_list_text_and_kb(words) -> tuple[str, InlineKeyboardMarkup]:
@@ -98,9 +133,9 @@ async def vocab_main(message: Message, state: FSMContext):
 # ═══════════════════════════════════════════════
 @router.message(F.text == "📋 Мои слова")
 async def my_words(message: Message, vocab_service: FromDishka[VocabularyService]):
-    """Показывает ВЕСЬ словарь пользователя (а не только слова на повторение)."""
+    """Показывает словарь постранично, с кнопками быстрой правки."""
     user_id = message.from_user.id
-    words = await vocab_service.get_all_words(user_id, limit=50)
+    words = await vocab_service.get_all_words(user_id, limit=500)
     if not words:
         await message.answer(
             "📭 <b>Словарь пуст</b>\n\n"
@@ -109,26 +144,68 @@ async def my_words(message: Message, vocab_service: FromDishka[VocabularyService
             parse_mode="HTML",
         )
         return
-
     total = await vocab_service.count_words(user_id)
     due = await vocab_service.count_due_words(user_id)
+    text, kb = _words_page(words, total, due, 0)
+    await message.answer(text, reply_markup=kb, parse_mode="HTML")
 
-    text = (
-        "📋 <b>Твой словарь</b>\n\n"
-        f"Всего слов: <b>{total}</b> · 🔄 На повторение сейчас: <b>{due}</b>\n\n"
+
+@router.callback_query(F.data.startswith("vocab:list:"))
+async def words_page_cb(callback: CallbackQuery, vocab_service: FromDishka[VocabularyService]):
+    """Листание словаря (⬅️/➡️)."""
+    raw = callback.data.split(":")[2]
+    page = int(raw) if raw.isdigit() else 0
+    user_id = callback.from_user.id
+    words = await vocab_service.get_all_words(user_id, limit=500)
+    if not words:
+        await callback.message.edit_text("📭 <b>Словарь пуст</b>", parse_mode="HTML")
+        await callback.answer()
+        return
+    total = await vocab_service.count_words(user_id)
+    due = await vocab_service.count_due_words(user_id)
+    text, kb = _words_page(words, total, due, page)
+    try:
+        await callback.message.edit_text(text, reply_markup=kb, parse_mode="HTML")
+    except Exception:
+        await callback.message.answer(text, reply_markup=kb, parse_mode="HTML")
+    await callback.answer()
+
+
+@router.message(F.text == "🔍 Найти слово")
+async def search_start(message: Message, state: FSMContext):
+    await state.set_state(SearchFSM.query)
+    await message.answer(
+        "🔍 <b>Поиск в словаре</b>\n\nВведи слово или перевод:",
+        reply_markup=edit_word_keyboard(),
+        parse_mode="HTML",
     )
-    for i, w in enumerate(words[:20], 1):
-        text += (
-            f"{i}. <b>{html_escape(w.word, quote=False)}</b>"
-            f" — {html_escape(w.translation, quote=False)}\n"
+
+
+@router.message(SearchFSM.query, F.text.not_in(NAV_BUTTONS))
+async def search_do(message: Message, state: FSMContext, vocab_service: FromDishka[VocabularyService]):
+    query = message.text.strip()
+    await state.clear()
+    words = await vocab_service.search_words(message.from_user.id, query, limit=20)
+    if not words:
+        await message.answer(
+            f"🔍 Ничего не найдено по «{html_escape(query, quote=False)}».",
+            reply_markup=vocab_menu(),
+            parse_mode="HTML",
         )
-
-    if total > 20:
-        text += f"\n<i>...и ещё {total - 20} слов</i>"
-    if due:
-        text += "\n\n💡 Нажми <b>🔄 Повторение</b>, чтобы закрепить слова."
-
-    await message.answer(text, reply_markup=vocab_menu(), parse_mode="HTML")
+        return
+    lines = [f"🔍 <b>Найдено: {len(words)}</b>", ""]
+    for i, w in enumerate(words, 1):
+        lines.append(f"{i}. <b>{html_escape(w.word, quote=False)}</b> — {html_escape(w.translation, quote=False)}")
+    buttons = [
+        [InlineKeyboardButton(text=f"✏️ {_short(w.word, 20)}", callback_data=f"vocab:edit:{w.id}")]
+        for w in words
+    ]
+    buttons.append([InlineKeyboardButton(text="⬅️ К списку", callback_data="vocab:list:0")])
+    await message.answer(
+        "\n".join(lines),
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons),
+        parse_mode="HTML",
+    )
 
 
 # ═══════════════════════════════════════════════
