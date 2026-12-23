@@ -78,14 +78,14 @@ def _lesson_hint(lesson) -> str:
 def _lessons_text_and_keyboard(lessons):
     text = "📚 <b>Выбери урок:</b>\n\n"
     for i, lesson in enumerate(lessons, 1):
-        text += f"{i}. <b>{lesson.title}</b> — {lesson.level}\n"
+        text += f"{i}. <b>{lesson.title}</b> — <code>{lesson.level}</code>\n"
         hint = _lesson_hint(lesson)
         if hint:
             text += f"   🇷🇺 <i>{hint}</i>\n"
 
     buttons = [
         [InlineKeyboardButton(
-            text=(f"▶️ {lesson.title} · {_lesson_hint(lesson)}" if _lesson_hint(lesson) else f"▶️ {lesson.title}"),
+            text=f"▶️ {lesson.title}",
             callback_data=f"lesson:{lesson.id}",
         )]
         for lesson in lessons

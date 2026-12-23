@@ -107,7 +107,7 @@ async def test_back_to_lessons_empty_deletes_message():
     cb.message.delete.assert_awaited()
 
 
-async def test_lessons_show_russian_hint_and_button():
+async def test_lessons_show_russian_hint():
     msg = _message()
     await ls.show_lessons(
         msg,
@@ -118,8 +118,8 @@ async def test_lessons_show_russian_hint_and_button():
     assert "Косвенная речь" in text  # перевод известной темы в списке
     kb = msg.answer.await_args.kwargs["reply_markup"]
     labels = [b.text for row in kb.inline_keyboard for b in row]
-    assert any("Косвенная речь" in label for label in labels)  # перевод в кнопке
-    assert not any("Unknown topic xyz ·" in label for label in labels)  # нет подсказки для неизвестной
+    assert all(len(label) <= 30 for label in labels)  # короткие кнопки — помещаются
+    assert not any("Косвенная речь" in label for label in labels)  # перевод не в кнопке (не обрезается)
 
 
 async def test_lessons_hint_is_normalized():
@@ -131,5 +131,3 @@ async def test_lessons_hint_is_normalized():
     )
     text = msg.answer.await_args.args[0]
     assert "Косвенная речь" in text  # регистр/лишние пробелы не мешают
-    labels = [b.text for row in msg.answer.await_args.kwargs["reply_markup"].inline_keyboard for b in row]
-    assert any("Косвенная речь" in label for label in labels)
