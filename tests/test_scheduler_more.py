@@ -5,6 +5,7 @@
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock
 
+from src.application.services.engagement_service import EngagementService
 from src.infrastructure.db.models.vocabulary_orm import VocabularyWordORM
 from src.infrastructure.scheduler import scheduler as sched
 
@@ -109,5 +110,42 @@ async def test_send_daily_plans_broadcasts(uow, user_service, session_factory, m
     monkeypatch.setattr(sched.asyncio, "sleep", AsyncMock())
     await user_service.register(100, "a", "A")
     bot = _bot()
-    await sched.send_daily_plans(bot, session_factory)
+    await sched.send_daily_plans(bot, session_factory, force_hour=8)
+
+async def test_send_daily_plans_skips_wrong_hour(uow, user_service, session_factory, monkeypatch):
+    monkeypatch.setattr(sched.asyncio, "sleep", AsyncMock())
+    await user_service.register(100, "a", "A")
+    bot = _bot()
+    await sched.send_daily_plans(bot, session_factory, force_hour=9)  # дефолт 8 → пропуск
+    assert bot.send_message.await_count == 0
+
+
+async def test_send_daily_plans_dedups_same_day(uow, user_service, session_factory, monkeypatch):
+    monkeypatch.setattr(sched.asyncio, "sleep", AsyncMock())
+    await user_service.register(100, "a", "A")
+    bot = _bot()
+    await sched.send_daily_plans(bot, session_factory, force_hour=8)
+    await sched.send_daily_plans(bot, session_factory, force_hour=8)  # дедуп: второй раз не шлём
+    assert bot.send_message.await_count == 1
+
+
+async def test_send_daily_plans_respects_optout(uow, user_service, session_factory, monkeypatch):
+    monkeypatch.setattr(sched.asyncio, "sleep", AsyncMock())
+    await user_service.register(100, "a", "A")
+    await EngagementService(uow).set_plan_optout(100, True)
+    bot = _bot()
+    await sched.send_daily_plans(bot, session_factory, force_hour=8)
+    assert bot.send_message.await_count == 0
+
+
+async def test_send_daily_plans_respects_user_hour(uow, user_service, session_factory, monkeypatch):
+    monkeypatch.setattr(sched.asyncio, "sleep", AsyncMock())
+    await user_service.register(100, "a", "A")
+    await EngagementService(uow).set_plan_hour(100, 12)
+    bot = _bot()
+    await sched.send_daily_plans(bot, session_factory, force_hour=8)   # не его час
+    assert bot.send_message.await_count == 0
+    await sched.send_daily_plans(bot, session_factory, force_hour=12)  # его час
+    assert bot.send_message.await_count == 1
+
     assert bot.send_message.await_count == 1

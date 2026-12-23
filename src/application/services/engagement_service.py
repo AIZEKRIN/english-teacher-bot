@@ -59,6 +59,34 @@ class EngagementService:
             "quests": quests,
         }
 
+    # ─── Настройки рассылки «План дня» ───
+    async def plan_preferences(self, user_id: int) -> dict:
+        """Отписка (optout) и час рассылки плана (по умолчанию из настроек)."""
+        from src.infrastructure.config.settings import Settings
+
+        default_hour = Settings(bot_token="daily-plan").daily_plan_hour
+        optout = bool(await self._uow.app_settings.get(f"daily_plan_optout_{user_id}"))
+        raw = await self._uow.app_settings.get(f"daily_plan_hour_{user_id}")
+        try:
+            hour = int(raw) if raw is not None else default_hour
+        except (TypeError, ValueError):
+            hour = default_hour
+        return {"optout": optout, "hour": hour}
+
+    async def set_plan_optout(self, user_id: int, optout: bool) -> None:
+        """True — отписать от ежедневного плана, False — включить обратно."""
+        async with self._uow:
+            key = f"daily_plan_optout_{user_id}"
+            if optout:
+                await self._uow.app_settings.set(key, "1")
+            else:
+                await self._uow.app_settings.delete(key)
+
+    async def set_plan_hour(self, user_id: int, hour: int) -> None:
+        """Личный час рассылки плана (МСК)."""
+        async with self._uow:
+            await self._uow.app_settings.set(f"daily_plan_hour_{user_id}", str(hour))
+
     # ─── Квесты ───
     async def ensure_daily_quests(self, user_id: int) -> list[DailyQuestORM]:
         today = datetime.now(UTC).date()

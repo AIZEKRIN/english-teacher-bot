@@ -68,6 +68,9 @@ class Settings(BaseSettings):
     # Kill-switch расходов: дневной бюджет ИИ в рублях (0 = без лимита).
     ai_daily_budget_rub: float = Field(default=0.0, alias="AI_DAILY_BUDGET_RUB")
 
+    # Час ежедневной рассылки «План дня» (МСК). Пользователь может изменить у себя.
+    daily_plan_hour: int = Field(default=8, alias="DAILY_PLAN_HOUR")
+
     # Production
     health_host: str = Field(default="0.0.0.0", alias="HEALTH_HOST")
     health_port: int = Field(default=8080, alias="HEALTH_PORT")

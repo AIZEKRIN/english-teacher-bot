@@ -4,6 +4,7 @@ import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 from html import escape
+from zoneinfo import ZoneInfo
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramRetryAfter
@@ -193,15 +194,21 @@ def _render_daily_plan(plan: dict) -> tuple[str, InlineKeyboardMarkup]:
     if lesson:
         buttons.append([InlineKeyboardButton(text=f"📚 {lesson.title}"[:30], callback_data=f"lesson:{lesson.id}")])
     buttons.append([InlineKeyboardButton(text="🎙 Произношение", callback_data="pron:start")])
+    buttons.append([InlineKeyboardButton(text="🔕 Отключить план дня", callback_data="plan:optout")])
     return "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=buttons)
 
 
-async def send_daily_plans(bot: Bot, session_factory) -> None:
-    """Ежедневно в 8:00 — персональный «План на сегодня» (по принципу слова дня).
+async def send_daily_plans(bot: Bot, session_factory, *, force_hour: int | None = None) -> None:
+    """Каждый час: шлёт «План на сегодня» тем, у кого текущий МСК-час = их часу.
 
-    Помогает не останавливаться: напоминает про слова, урок, произношение и квесты.
+    Учитывает отписку (daily_plan_optout_) и дедуп (раз в день).
+    force_hour — для тестов (эмулирует текущий час).
     """
     from src.application.services.engagement_service import EngagementService
+
+    now = datetime.now(ZoneInfo("Europe/Moscow"))
+    current_hour = force_hour if force_hour is not None else now.hour
+    today = now.date().isoformat()
 
     async with session_factory() as session:
         user_ids = await UnitOfWork(session).users.get_all_user_ids()
@@ -210,9 +217,19 @@ async def send_daily_plans(bot: Bot, session_factory) -> None:
     for uid in user_ids:
         try:
             async with session_factory() as session:
-                plan = await EngagementService(UnitOfWork(session)).daily_plan(uid)
+                uow = UnitOfWork(session)
+                engagement = EngagementService(uow)
+                prefs = await engagement.plan_preferences(uid)
+                if prefs["optout"] or prefs["hour"] != current_hour:
+                    continue
+                if await uow.app_settings.get(f"daily_plan_sent_{uid}") == today:
+                    continue  # уже отправляли сегодня
+                plan = await engagement.daily_plan(uid)
             text, kb = _render_daily_plan(plan)
             await _send_throttled(bot, uid, text, reply_markup=kb, parse_mode="HTML")
+            async with session_factory() as session:
+                async with UnitOfWork(session) as uow2:
+                    await uow2.app_settings.set(f"daily_plan_sent_{uid}", today)
             sent += 1
         except Exception as e:
             failed += 1
@@ -558,15 +575,16 @@ def create_scheduler(bot: Bot, session_factory) -> AsyncIOScheduler:
     scheduler.add_job(
         send_daily_plans,
         "cron",
-        hour=8,
         minute=0,
         args=[bot, session_factory],
         id="daily_plan",
-        name="План дня 8:00",
+        name="План дня (по часам пользователей)",
         replace_existing=True,
+        max_instances=1,
+        coalesce=True,
     )
 
-    logger.info("SCHED: планировщик настроен (план дня 8:00, слово дня 9:00, напоминания о повторении 19:00, восстановление дуэлей каждый час, отчёт вс 20:00 МСК)")
+    logger.info("SCHED: планировщик настроен (план дня по часам пользователей, слово дня 9:00, напоминания о повторении 19:00, восстановление дуэлей каждый час, отчёт вс 20:00 МСК)")
     _set_scheduler(scheduler)
     return scheduler
 
