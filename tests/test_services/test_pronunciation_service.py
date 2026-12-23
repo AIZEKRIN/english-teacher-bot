@@ -63,3 +63,18 @@ def test_pick_phrase_unknown_level_falls_back():
 def test_pick_phrase_excludes_previous():
     phrase = pick_phrase("A1", exclude=pick_phrase("A1"))
     assert phrase  # всегда что-то возвращает даже при исключении
+
+
+def test_all_phrases_have_translation():
+    from src.application.services.pronunciation_service import (
+        PRONUNCIATION_PHRASES,
+        PRONUNCIATION_TRANSLATIONS,
+        phrase_translation,
+    )
+
+    for phrases in PRONUNCIATION_PHRASES.values():
+        for phrase in phrases:
+            assert phrase in PRONUNCIATION_TRANSLATIONS, f"нет перевода: {phrase}"
+            assert phrase_translation(phrase)  # helper находит перевод
+    assert phrase_translation("  ") is None
+    assert phrase_translation("неизвестная фраза xyz") is None

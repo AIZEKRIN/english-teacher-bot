@@ -13,7 +13,11 @@ from aiogram.types import FSInputFile, InlineKeyboardButton, InlineKeyboardMarku
 from dishka.integrations.aiogram import FromDishka
 
 from src.application.services.assessment_service import AssessmentService
-from src.application.services.pronunciation_service import compare_pronunciation, pick_phrase
+from src.application.services.pronunciation_service import (
+    compare_pronunciation,
+    phrase_translation,
+    pick_phrase,
+)
 from src.application.services.user_service import UserService
 from src.infrastructure.voice.stt_service import STTService
 from src.infrastructure.voice.tts_service import TTSService
@@ -151,6 +155,7 @@ async def pronunciation_check(
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="➡️ Следующая фраза", callback_data="pron:next")],
         [InlineKeyboardButton(text="🔊 Повторить эталон", callback_data="pron:repeat")],
+        [InlineKeyboardButton(text="🌐 Перевести", callback_data="pron:translate")],
     ])
     await message.answer("\n".join(lines), reply_markup=kb, parse_mode="HTML")
 
@@ -183,6 +188,31 @@ async def pronunciation_repeat(callback, state: FSMContext, tts_service: FromDis
             await callback.message.answer_voice(FSInputFile(ogg))
         finally:
             _safe_unlink(ogg)
+
+
+@router.callback_query(F.data == "pron:translate")
+async def pronunciation_translate(callback, state: FSMContext) -> None:
+    """Показывает русский перевод фразы-эталона, дописывая его в сообщение."""
+    data = await state.get_data()
+    phrase = data.get("phrase")
+    translation = phrase_translation(phrase) if phrase else None
+    if not translation:
+        await callback.answer("🤷 Перевод для этой фразы недоступен", show_alert=True)
+        return
+    text = callback.message.text or ""
+    if "🇷🇺 Перевод" in text:
+        await callback.answer()  # перевод уже показан — не дублируем
+        return
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="➡️ Следующая фраза", callback_data="pron:next")],
+        [InlineKeyboardButton(text="🔊 Повторить эталон", callback_data="pron:repeat")],
+    ])
+    await callback.message.edit_text(
+        f"{text}\n\n🇷🇺 <b>Перевод:</b> <i>{html_escape(translation)}</i>",
+        reply_markup=kb,
+        parse_mode="HTML",
+    )
+    await callback.answer()
 
 
 @router.message(PronunciationFSM.waiting_voice, ~F.text.in_(NAV_BUTTONS))

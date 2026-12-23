@@ -131,3 +131,39 @@ def pick_phrase(level: str, exclude: str | None = None) -> str:
     pool = PRONUNCIATION_PHRASES.get(level) or PRONUNCIATION_PHRASES["A2"]
     candidates = [p for p in pool if p != exclude] or pool
     return random.choice(candidates)
+
+
+# Русский перевод фраз-эталонов (показывается по кнопке «🌐 Перевести»).
+PRONUNCIATION_TRANSLATIONS: dict[str, str] = {
+    # A1
+    "Hello, how are you today?": "Привет, как ты сегодня?",
+    "My name is Anna and I am from Russia.": "Меня зовут Анна, и я из России.",
+    "I would like a cup of coffee, please.": "Я бы хотел чашку кофе, пожалуйста.",
+    "Where is the nearest bus stop?": "Где ближайшая автобусная остановка?",
+    "Thank you very much for your help.": "Большое спасибо за твою помощь.",
+    # A2
+    "I usually get up at seven o'clock in the morning.": "Обычно я встаю в семь утра.",
+    "She bought three beautiful dresses yesterday.": "Вчера она купила три красивых платья.",
+    "The weather is getting colder every day.": "Погода с каждым днём становится холоднее.",
+    "Could you tell me the way to the station?": "Не подскажете дорогу к вокзалу?",
+    "We watched an interesting movie last night.": "Вчера вечером мы посмотрели интересный фильм.",
+    # B1
+    "I have been learning English for three years.": "Я учу английский уже три года.",
+    "If I had more time, I would travel around the world.": "Если бы у меня было больше времени, я бы путешествовал по миру.",
+    "The meeting was postponed until next Thursday.": "Встречу перенесли на следующий четверг.",
+    "She asked me whether I had finished the report.": "Она спросила меня, закончил ли я отчёт.",
+    "Although it was raining, we decided to go for a walk.": "Хотя шёл дождь, мы решили пойти погулять.",
+    # B2
+    "The thorough research thoroughly changed their theory.": "Тщательное исследование полностью изменило их теорию.",
+    "I thought the thought through before I spoke.": "Я хорошо обдумал эту мысль, прежде чем сказал.",
+    "Particularly peculiar patterns appear in pronunciation.": "В произношении встречаются особенно причудливые закономерности.",
+    "The entrepreneur negotiated an unprecedented agreement.": "Предприниматель заключил беспрецедентное соглашение.",
+    "Sixth sense suggests specific statistical significance.": "Шестое чувство указывает на конкретную статистическую значимость.",
+    # Онбординг (демо-скороговорка)
+    "I thought the thought through.": "Я хорошо обдумал эту мысль.",
+}
+
+
+def phrase_translation(phrase: str) -> str | None:
+    """Русский перевод фразы-эталона (None, если перевода нет)."""
+    return PRONUNCIATION_TRANSLATIONS.get(phrase.strip())

@@ -105,3 +105,18 @@ async def test_back_to_lessons_empty_deletes_message():
     cb = _callback("back:lessons")
     await ls.back_to_lessons(cb, lesson_service)
     cb.message.delete.assert_awaited()
+
+
+async def test_lessons_show_russian_hint_and_button():
+    msg = _message()
+    await ls.show_lessons(
+        msg,
+        _assessment(profile=None),
+        _adaptive([_lesson(id=1, title="Reported speech"), _lesson(id=2, title="Unknown topic xyz")]),
+    )
+    text = msg.answer.await_args.args[0]
+    assert "Косвенная речь" in text  # перевод известной темы в списке
+    kb = msg.answer.await_args.kwargs["reply_markup"]
+    labels = [b.text for row in kb.inline_keyboard for b in row]
+    assert any("Косвенная речь" in label for label in labels)  # перевод в кнопке
+    assert not any("Unknown topic xyz ·" in label for label in labels)  # нет подсказки для неизвестной

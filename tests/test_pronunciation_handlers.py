@@ -40,6 +40,8 @@ def _callback(user_id: int = USER_ID) -> MagicMock:
     cb.message = MagicMock()
     cb.message.answer = AsyncMock()
     cb.message.answer_voice = AsyncMock()
+    cb.message.edit_text = AsyncMock()
+    cb.message.text = ""
     return cb
 
 
@@ -183,3 +185,46 @@ async def test_check_bad_audio(uow, monkeypatch):
     msg = _message(voice=True)
     await pr.pronunciation_check(msg, state, _stt(PHRASE), UserService(uow))
     assert any("Не удалось обработать" in c.args[0] for c in msg.answer.await_args_list)
+
+
+# ─── Перевод эталона (🌐 Перевести) ───
+
+TRANSLATED_PHRASE = "Thank you very much for your help."
+
+
+async def test_translate_appends_russian():
+    state = _fsm()
+    await state.update_data(phrase=TRANSLATED_PHRASE)
+    cb = _callback()
+    cb.message.text = f"🎉 <b>Оценка: 7/10</b>\n\n📖 Эталон: {TRANSLATED_PHRASE}"
+    await pr.pronunciation_translate(cb, state)
+    cb.message.edit_text.assert_awaited()
+    assert "Перевод" in cb.message.edit_text.await_args.args[0]
+    assert "Большое спасибо" in cb.message.edit_text.await_args.args[0]
+    cb.answer.assert_awaited()
+
+
+async def test_translate_no_duplicate():
+    state = _fsm()
+    await state.update_data(phrase=TRANSLATED_PHRASE)
+    cb = _callback()
+    cb.message.text = f"📖 Эталон: {TRANSLATED_PHRASE}\n\n🇷🇺 Перевод: уже показан"
+    await pr.pronunciation_translate(cb, state)
+    cb.message.edit_text.assert_not_awaited()
+    cb.answer.assert_awaited()
+
+
+async def test_translate_unknown_phrase_alerts():
+    state = _fsm()
+    await state.update_data(phrase="totally unknown sentence xyz")
+    cb = _callback()
+    await pr.pronunciation_translate(cb, state)
+    cb.message.edit_text.assert_not_awaited()
+    assert cb.answer.await_args.kwargs.get("show_alert") is True
+
+
+async def test_translate_without_phrase_alerts():
+    cb = _callback()
+    await pr.pronunciation_translate(cb, _fsm())
+    cb.message.edit_text.assert_not_awaited()
+    assert cb.answer.await_args.kwargs.get("show_alert") is True

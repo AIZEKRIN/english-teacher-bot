@@ -34,13 +34,52 @@ def _parse_options(options) -> list:
         return [str(options)]
 
 
+LESSON_TITLE_RU: dict[str, str] = {
+    "Greetings & introductions": "Приветствия и знакомство",
+    "To be: questions and negatives": "Глагол to be: вопросы и отрицания",
+    "There is / there are": "Конструкция there is / there are",
+    "Present Simple routines": "Present Simple: привычки и рутина",
+    "Food and ordering": "Еда и заказ в кафе",
+    "Past Simple stories": "Past Simple: рассказы о прошлом",
+    "Comparatives": "Степени сравнения прилагательных",
+    "Future plans": "Планы на будущее (going to / will)",
+    "Travel English": "Английский в путешествии",
+    "Present Perfect basics": "Основы Present Perfect",
+    "Work and careers": "Работа и карьера",
+    "Conditionals zero and first": "Условные предложения (0 и 1 тип)",
+    "Listening for gist": "Аудирование: понимание основной мысли",
+    "Reported speech": "Косвенная речь",
+    "Passive voice": "Пассивный залог",
+    "Phrasal verbs at work": "Фразовые глаголы в работе",
+    "Argumentation and opinion": "Аргументация и выражение мнения",
+    "Listening for detail": "Аудирование: детали",
+    "Inversion for emphasis": "Инверсия для эмфазы",
+    "Collocations and precision": "Коллокации и точность речи",
+    "Negotiation language": "Язык переговоров",
+    "Academic argument": "Академическая аргументация",
+    "Register and style": "Регистр и стиль",
+    "Nuance and implication": "Нюансы и подтекст",
+}
+
+
+def _lesson_hint(lesson) -> str:
+    """Русский перевод названия урока — подсказка при выборе."""
+    return LESSON_TITLE_RU.get(lesson.title, "")
+
+
 def _lessons_text_and_keyboard(lessons):
     text = "📚 <b>Выбери урок:</b>\n\n"
     for i, lesson in enumerate(lessons, 1):
         text += f"{i}. <b>{lesson.title}</b> — {lesson.level}\n"
+        hint = _lesson_hint(lesson)
+        if hint:
+            text += f"   🇷🇺 <i>{hint}</i>\n"
 
     buttons = [
-        [InlineKeyboardButton(text=f"▶️ {lesson.title}", callback_data=f"lesson:{lesson.id}")]
+        [InlineKeyboardButton(
+            text=(f"▶️ {lesson.title} · {LESSON_TITLE_RU[lesson.title]}" if lesson.title in LESSON_TITLE_RU else f"▶️ {lesson.title}"),
+            callback_data=f"lesson:{lesson.id}",
+        )]
         for lesson in lessons
     ]
     return text, InlineKeyboardMarkup(inline_keyboard=buttons)
