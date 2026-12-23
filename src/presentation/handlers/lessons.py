@@ -94,31 +94,57 @@ def _lessons_text_and_keyboard(lessons):
 
 
 # ═══════════════════════════════════════════════
-# Список уроков
+# Список уроков (с учётом уровня: никогда выше)
 # ═══════════════════════════════════════════════
+CEFR_ORDER = ("A1", "A2", "B1", "B2", "C1", "C2")
+
+
+def _level_idx(level: str) -> int:
+    """Индекс уровня CEFR (неизвестный/пустой → A2)."""
+    return CEFR_ORDER.index(level) if level in CEFR_ORDER else CEFR_ORDER.index("A2")
+
+
+async def _pick_lessons_for_user(user_id, assessment_service, adaptive_service, limit: int = 5):
+    """Уроки не выше уровня ученика: сначала его уровень, затем ниже.
+
+    Жёстко отсекаем уроки выше уровня — независимо от алгоритма рекомендаций.
+    """
+    profile = await assessment_service.get_profile(user_id)
+    user_level = profile.cefr_level if profile else "A2"
+    max_idx = _level_idx(user_level)
+
+    candidates = await adaptive_service.recommend_lessons(user_id, limit=limit * 3)
+    if not candidates:
+        candidates = await assessment_service.recommended_lessons(user_id)
+
+    lessons = [l for l in candidates if _level_idx(getattr(l, "level", "A2")) <= max_idx]
+    lessons.sort(
+        key=lambda l: (abs(_level_idx(getattr(l, "level", "A2")) - max_idx), getattr(l, "order_num", 0))
+    )
+    return profile, user_level, lessons[:limit]
+
+
 @router.message(F.text == "📚 Уроки")
 async def show_lessons(
     message: Message,
     assessment_service: FromDishka[AssessmentService],
     adaptive_service: FromDishka[AdaptiveLearningService],
 ) -> None:
-    """Показывает уроки рядом с уровнем ученика."""
-    profile = await assessment_service.get_profile(message.from_user.id)
-    lessons = await adaptive_service.recommend_lessons(message.from_user.id, limit=5)
-    if not lessons:
-        lessons = await assessment_service.recommended_lessons(message.from_user.id)
+    """Показывает уроки уровня ученика и ниже (никогда выше)."""
+    _profile, user_level, lessons = await _pick_lessons_for_user(
+        message.from_user.id, assessment_service, adaptive_service
+    )
 
     if not lessons:
         await message.answer(
-            "📭 <b>Пока нет доступных уроков.</b>\n\n"
-            "Загляни позже — мы добавляем новые материалы каждую неделю!",
+            f"📭 <b>Уроков уровня ≤ {user_level} пока нет.</b>\n\n"
+            "Пройди диагностику 🧭 — подберём точнее, или загляни позже.",
             parse_mode="HTML",
         )
         return
 
     text, keyboard = _lessons_text_and_keyboard(lessons)
-    if profile:
-        text = f"🎯 <b>Подобрано под уровень {profile.cefr_level}</b>\n\n" + text
+    text = f"🎯 <b>Подобрано под уровень {user_level}</b>\n\n" + text
     await message.answer(text, reply_markup=keyboard, parse_mode="HTML")
 
 
@@ -181,16 +207,20 @@ async def show_lesson_detail(
 @router.callback_query(F.data == "back:lessons")
 async def back_to_lessons(
     callback: CallbackQuery,
-    lesson_service: FromDishka[LessonService],
+    assessment_service: FromDishka[AssessmentService],
+    adaptive_service: FromDishka[AdaptiveLearningService],
 ) -> None:
-    """Возвращает к списку уроков."""
-    lessons = await lesson_service.get_all_lessons()
+    """Возвращает к списку уроков (тоже с учётом уровня)."""
+    _profile, user_level, lessons = await _pick_lessons_for_user(
+        callback.from_user.id, assessment_service, adaptive_service
+    )
     if not lessons:
         await callback.message.delete()
-        await callback.answer("Уроков пока нет")
+        await callback.answer(f"Уроков уровня ≤ {user_level} пока нет")
         return
 
     text, keyboard = _lessons_text_and_keyboard(lessons)
+    text = f"🎯 <b>Подобрано под уровень {user_level}</b>\n\n" + text
     await callback.message.edit_text(text, reply_markup=keyboard, parse_mode="HTML")
     await callback.answer()
 

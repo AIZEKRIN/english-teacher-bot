@@ -1,6 +1,7 @@
 """Тесты уроков (дополнение): список, детальный просмотр, генерация контента, назад.
 
 Дополняет test_lessons_handlers.py (тест урока). Сервисы — лёгкие фейки.
+Список уроков учитывает уровень ученика: выше его уровня не показывается.
 """
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -43,6 +44,10 @@ def _adaptive(lessons) -> MagicMock:
     return svc
 
 
+def _profile(level: str | None):
+    return SimpleNamespace(cefr_level=level) if level else None
+
+
 def _assessment(profile=None) -> MagicMock:
     svc = MagicMock()
     svc.get_profile = AsyncMock(return_value=profile)
@@ -53,14 +58,35 @@ def _assessment(profile=None) -> MagicMock:
 async def test_show_lessons_empty():
     msg = _message()
     await ls.show_lessons(msg, _assessment(), _adaptive([]))
-    assert "Пока нет доступных уроков" in msg.answer.await_args.args[0]
+    assert "Уроков уровня" in msg.answer.await_args.args[0]
 
 
 async def test_show_lessons_lists_titles():
     msg = _message()
-    await ls.show_lessons(msg, _assessment(profile=None), _adaptive([_lesson(id=1), _lesson(id=2, title="Past Perfect")]))
+    await ls.show_lessons(
+        msg,
+        _assessment(profile=_profile("B2")),
+        _adaptive([_lesson(id=1), _lesson(id=2, title="Past Perfect")]),
+    )
     text = msg.answer.await_args.args[0]
     assert "Reported speech" in text and "Past Perfect" in text
+
+
+async def test_show_lessons_not_above_level():
+    msg = _message()
+    await ls.show_lessons(
+        msg,
+        _assessment(profile=_profile("A2")),
+        _adaptive([
+            _lesson(id=1, title="A1 basics", level="A1"),
+            _lesson(id=2, title="A2 lesson", level="A2"),
+            _lesson(id=3, title="B1 higher", level="B1"),
+            _lesson(id=4, title="C1 way high", level="C1"),
+        ]),
+    )
+    text = msg.answer.await_args.args[0]
+    assert "A1 basics" in text and "A2 lesson" in text
+    assert "B1 higher" not in text and "C1 way high" not in text
 
 
 async def test_show_lesson_detail_not_found():
@@ -91,19 +117,37 @@ async def test_show_lesson_detail_generates_when_missing():
     cb.message.edit_text.assert_awaited()
 
 
-async def test_back_to_lessons_renders_list():
-    lesson_service = MagicMock()
-    lesson_service.get_all_lessons = AsyncMock(return_value=[_lesson(id=1)])
+async def test_back_to_lessons_renders_level_aware_list():
     cb = _callback("back:lessons")
-    await ls.back_to_lessons(cb, lesson_service)
-    assert "Reported speech" in cb.message.edit_text.await_args.args[0]
+    await ls.back_to_lessons(
+        cb,
+        _assessment(profile=_profile("B2")),
+        _adaptive([_lesson(id=1)]),
+    )
+    text = cb.message.edit_text.await_args.args[0]
+    assert "Reported speech" in text
+    assert "Подобрано под уровень B2" in text
+
+
+async def test_back_to_lessons_not_above_level():
+    cb = _callback("back:lessons")
+    await ls.back_to_lessons(
+        cb,
+        _assessment(profile=_profile("B1")),
+        _adaptive([
+            _lesson(id=1, title="A2 lesson", level="A2"),
+            _lesson(id=2, title="B2 too high", level="B2"),
+        ]),
+    )
+    text = cb.message.edit_text.await_args.args[0]
+    assert "A2 lesson" in text
+    assert "B2 too high" not in text
+    assert "Подобрано под уровень B1" in text
 
 
 async def test_back_to_lessons_empty_deletes_message():
-    lesson_service = MagicMock()
-    lesson_service.get_all_lessons = AsyncMock(return_value=[])
     cb = _callback("back:lessons")
-    await ls.back_to_lessons(cb, lesson_service)
+    await ls.back_to_lessons(cb, _assessment(), _adaptive([]))
     cb.message.delete.assert_awaited()
 
 
@@ -111,7 +155,7 @@ async def test_lessons_show_russian_hint():
     msg = _message()
     await ls.show_lessons(
         msg,
-        _assessment(profile=None),
+        _assessment(profile=_profile("B2")),
         _adaptive([_lesson(id=1, title="Reported speech"), _lesson(id=2, title="Unknown topic xyz")]),
     )
     text = msg.answer.await_args.args[0]
@@ -126,7 +170,7 @@ async def test_lessons_hint_is_normalized():
     msg = _message()
     await ls.show_lessons(
         msg,
-        _assessment(profile=None),
+        _assessment(profile=_profile("B2")),
         _adaptive([_lesson(id=1, title="  reported   SPEECH  ")]),
     )
     text = msg.answer.await_args.args[0]

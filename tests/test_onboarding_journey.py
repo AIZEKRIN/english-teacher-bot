@@ -72,7 +72,7 @@ def _fsm() -> FSMContext:
 
 async def _seed_lesson(uow) -> int:
     async with uow:
-        lesson = LessonORM(title="Reported speech", content="stub", level="B2",
+        lesson = LessonORM(title="Reported speech", content="stub", level="A2",
                            category="grammar", full_content="📌 Правило\n" + ("текст " * 100))
         uow._session.add(lesson)
         await uow._session.flush()
