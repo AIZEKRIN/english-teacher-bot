@@ -11,6 +11,7 @@ from aiogram.types import FSInputFile, Message
 from dishka.integrations.aiogram import FromDishka
 
 from src.application.services.ai_service import AIService
+from src.application.services.roleplay_scenes import scene_labels
 from src.application.services.user_service import UserService
 from src.infrastructure.voice.stt_service import STTService
 from src.infrastructure.voice.tts_service import TTSService
@@ -280,7 +281,7 @@ async def roleplay_start(message: Message, state: FSMContext):
     )
 
 
-@router.message(F.text.in_(["☕ Заказ в кафе", "💼 Деловая встреча", "🎤 Интервью"]))
+@router.message(F.text.in_(scene_labels()))
 async def roleplay_scene(message: Message, state: FSMContext):
     await state.set_state(AIChatFSM.roleplay)
     await state.update_data(scene=message.text, history=[])

@@ -76,6 +76,11 @@ def _lesson_hint(lesson) -> str:
     return _LESSON_TITLE_RU_NORM.get(_norm_title(getattr(lesson, "title", "")), "")
 
 
+def lesson_title_ru(title: str) -> str:
+    """Публичный русский перевод названия урока ('' если нет)."""
+    return _LESSON_TITLE_RU_NORM.get(_norm_title(title), "")
+
+
 def _lessons_text_and_keyboard(lessons):
     text = "📚 <b>Выбери урок:</b>\n\n"
     for i, lesson in enumerate(lessons, 1):

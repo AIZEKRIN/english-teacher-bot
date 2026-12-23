@@ -2,8 +2,9 @@ from aiogram import F, Router
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from dishka.integrations.aiogram import FromDishka
 
-from src.application.services import AdaptiveLearningService, AssessmentService
+from src.application.services import AdaptiveLearningService, AssessmentService, LessonService
 from src.application.services.lesson_selection import pick_lessons_for_user
+from src.presentation.handlers.lessons import lesson_title_ru
 
 router = Router(name="knowledge_map")
 
@@ -110,5 +111,30 @@ async def next_learning(
     text = "🎯 <b>Следующие шаги</b>\n\n" + "\n".join(
         f"• <b>{lesson.title}</b> — {lesson.level}" for lesson in lessons
     )
-    await callback.message.answer(text, parse_mode="HTML")
+    ids = [getattr(lesson, "id", None) for lesson in lessons]
+    kb = None
+    if all(i is not None for i in ids) and any(lesson_title_ru(lesson.title) for lesson in lessons):
+        payload = ",".join(str(i) for i in ids)
+        kb = InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="🌐 Перевести", callback_data=f"knext_tr:{payload}")
+        ]])
+    await callback.message.answer(text, reply_markup=kb, parse_mode="HTML")
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("knext_tr:"))
+async def next_learning_translate(
+    callback: CallbackQuery, lesson_service: FromDishka[LessonService]
+) -> None:
+    """Русский перевод тем из блока «Следующие шаги»."""
+    raw = callback.data.split(":", 1)[1]
+    ids = [int(x) for x in raw.split(",") if x.isdigit()]
+    lines = ["🌐 <b>Перевод тем</b>", ""]
+    for lesson_id in ids:
+        lesson = await lesson_service.get_lesson(lesson_id)
+        if lesson is None:
+            continue
+        ru = lesson_title_ru(lesson.title)
+        lines.append(f"• <b>{lesson.title}</b> — {ru or '—'}")
+    await callback.message.answer("\n".join(lines), parse_mode="HTML")
     await callback.answer()

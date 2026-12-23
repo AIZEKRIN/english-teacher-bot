@@ -104,14 +104,12 @@ def ai_menu() -> ReplyKeyboardMarkup:
 
 
 def roleplay_menu() -> ReplyKeyboardMarkup:
-    return ReplyKeyboardMarkup(
-        keyboard=[
-            [KeyboardButton(text="☕ Заказ в кафе"), KeyboardButton(text="💼 Деловая встреча")],
-            [KeyboardButton(text="🎤 Интервью")],
-            [KeyboardButton(text="🔙 Назад")],
-        ],
-        resize_keyboard=True,
-    )
+    from src.application.services.roleplay_scenes import scene_labels
+
+    labels = scene_labels()
+    rows = [[KeyboardButton(text=t) for t in labels[i:i + 2]] for i in range(0, len(labels), 2)]
+    rows.append([KeyboardButton(text="🔙 Назад")])
+    return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
 
 
 def back_to_ai_menu_kb() -> ReplyKeyboardMarkup:

@@ -183,12 +183,9 @@ class AIService:
         user_id: int | None = None,
         usage: dict | None = None,
     ) -> str:
-        prompts = {
-            "☕ Заказ в кафе": "Ты — бариста. Я хочу заказать кофе. Начни диалог.",
-            "💼 Деловая встреча": "Ты — деловой партнёр. Мы встречаемся обсудить проект. Начни диалог.",
-            "🎤 Интервью": "Ты — HR-менеджер. Проводь со мной собеседование. Начни с первого вопроса.",
-        }
-        prompt = prompts.get(scene, "Ты — собеседник. Начни диалог.")
+        from src.application.services.roleplay_scenes import ROLEPLAY_SCENES
+
+        prompt = ROLEPLAY_SCENES.get(scene, "Ты — собеседник. Начни диалог.")
         suspicious = detect_manipulation(user_message, mode="roleplay", user_id=user_id)
         if learner_context:
             # Контекст — данные, а не системная инструкция: не даём ему влиять на роль.

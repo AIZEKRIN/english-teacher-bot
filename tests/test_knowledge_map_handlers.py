@@ -13,6 +13,7 @@ from src.presentation.handlers.knowledge_map import (
     _render,
     knowledge_map_page,
     next_learning,
+    next_learning_translate,
     show_knowledge_map,
 )
 
@@ -139,3 +140,30 @@ async def test_next_learning_not_above_level():
     text = cb.message.answer.await_args.args[0]
     assert "A2 lesson" in text
     assert "C1 too high" not in text
+
+
+async def test_next_learning_has_translate_button():
+    cb = MagicMock()
+    cb.from_user = MagicMock(id=100)
+    cb.answer = AsyncMock()
+    cb.message = MagicMock()
+    cb.message.answer = AsyncMock()
+    lessons = [SimpleNamespace(id=5, title="Reported speech", level="B2", order_num=1)]
+    await next_learning(cb, _fake_adaptive([], recommendations=lessons), _fake_assessment(level="B2"))
+    kb = cb.message.answer.await_args.kwargs["reply_markup"]
+    callbacks = [b.callback_data for row in kb.inline_keyboard for b in row]
+    assert any(c.startswith("knext_tr:") for c in callbacks)
+
+
+async def test_next_learning_translate_shows_ru():
+    cb = MagicMock()
+    cb.data = "knext_tr:5"
+    cb.from_user = MagicMock(id=100)
+    cb.answer = AsyncMock()
+    cb.message = MagicMock()
+    cb.message.answer = AsyncMock()
+    lesson_service = MagicMock()
+    lesson_service.get_lesson = AsyncMock(return_value=SimpleNamespace(title="Reported speech", level="B2"))
+    await next_learning_translate(cb, lesson_service)
+    assert "Косвенная речь" in cb.message.answer.await_args.args[0]
+    cb.answer.assert_awaited()
