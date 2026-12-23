@@ -83,3 +83,32 @@ async def test_demo_check_unrecognized(uow, monkeypatch):
     msg = _message()
     await onb.ob_demo_check(msg, state, _stt(text=None), UserService(uow))
     assert any("Не расслышал" in c.args[0] for c in msg.answer.await_args_list)
+
+
+def _callback(data: str, user_id: int = USER_ID) -> MagicMock:
+    cb = MagicMock()
+    cb.data = data
+    cb.from_user = MagicMock(id=user_id)
+    cb.answer = AsyncMock()
+    cb.message = MagicMock()
+    cb.message.answer = AsyncMock()
+    cb.message.edit_text = AsyncMock()
+    cb.message.text = ""
+    return cb
+
+
+async def test_demo_translate_appends_russian():
+    cb = _callback("ob:translate")
+    cb.message.text = f"🎙 Твой первый челлендж!\n\n<b>{onb.DEMO_PHRASE}</b>"
+    await onb.ob_demo_translate(cb)
+    cb.message.edit_text.assert_awaited()
+    assert "Перевод" in cb.message.edit_text.await_args.args[0]
+    cb.answer.assert_awaited()
+
+
+async def test_demo_translate_no_duplicate():
+    cb = _callback("ob:translate")
+    cb.message.text = f"<b>{onb.DEMO_PHRASE}</b>\n\n🇷🇺 Перевод: уже показан"
+    await onb.ob_demo_translate(cb)
+    cb.message.edit_text.assert_not_awaited()
+    cb.answer.assert_awaited()

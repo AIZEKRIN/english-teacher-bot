@@ -19,7 +19,7 @@ from aiogram.types import (
 from dishka.integrations.aiogram import FromDishka
 
 from src.application.services import onboarding_service as ob
-from src.application.services.pronunciation_service import compare_pronunciation
+from src.application.services.pronunciation_service import compare_pronunciation, phrase_translation
 from src.application.services.user_service import UserService
 from src.infrastructure.voice.stt_service import STTService
 from src.infrastructure.voice.tts_service import TTSService
@@ -52,6 +52,7 @@ async def ob_demo(callback: CallbackQuery, state: FSMContext, tts_service: FromD
         "Эта скороговорка ломает даже носителей 😄\n\n"
         f"<b>{DEMO_PHRASE}</b>\n\n"
         "1️⃣ Послушай эталон 👇\n2️⃣ Запиши голосовое — я оценю произношение!",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="🌐 Перевести", callback_data="ob:translate")]]),
         parse_mode="HTML",
     )
     ogg = await tts_service.synthesize(DEMO_PHRASE)
@@ -60,6 +61,28 @@ async def ob_demo(callback: CallbackQuery, state: FSMContext, tts_service: FromD
             await callback.message.answer_voice(FSInputFile(ogg))
         finally:
             _safe_unlink(ogg)
+
+
+@router.callback_query(F.data == "ob:translate")
+async def ob_demo_translate(callback: CallbackQuery) -> None:
+    """Показывает перевод фразы-скороговорки в демо-челлендже."""
+    translation = phrase_translation(DEMO_PHRASE)
+    if not translation:
+        await callback.answer("🤷 Перевод недоступен", show_alert=True)
+        return
+    text = callback.message.text or ""
+    if "🇷🇺 Перевод" in text:
+        await callback.answer()
+        return
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🌐 Перевести", callback_data="ob:translate")],
+    ])
+    await callback.message.edit_text(
+        f"{text}\n\n🇷🇺 <b>Перевод:</b> <i>{html_escape(translation)}</i>",
+        reply_markup=kb,
+        parse_mode="HTML",
+    )
+    await callback.answer()
 
 
 @router.message(OnboardingFSM.demo_voice, F.voice)

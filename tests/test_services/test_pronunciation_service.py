@@ -78,3 +78,13 @@ def test_all_phrases_have_translation():
             assert phrase_translation(phrase)  # helper находит перевод
     assert phrase_translation("  ") is None
     assert phrase_translation("неизвестная фраза xyz") is None
+
+
+def test_phrase_translation_is_normalized():
+    from src.application.services.pronunciation_service import phrase_translation
+
+    base = "The weather is getting colder every day."
+    expected = phrase_translation(base)
+    assert expected  # перевод есть
+    # регистр и лишние пробелы не мешают
+    assert phrase_translation("  the WEATHER is getting   colder every day.  ") == expected

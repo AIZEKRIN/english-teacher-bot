@@ -164,6 +164,18 @@ PRONUNCIATION_TRANSLATIONS: dict[str, str] = {
 }
 
 
+def _norm_phrase(phrase: str) -> str:
+    """Нормализация фразы: регистр и лишние пробелы не влияют на поиск перевода."""
+    return " ".join(str(phrase).strip().casefold().split())
+
+
+_PRONUNCIATION_TRANSLATIONS_NORM: dict[str, str] = {
+    _norm_phrase(k): v for k, v in PRONUNCIATION_TRANSLATIONS.items()
+}
+
+
 def phrase_translation(phrase: str) -> str | None:
     """Русский перевод фразы-эталона (None, если перевода нет)."""
-    return PRONUNCIATION_TRANSLATIONS.get(phrase.strip())
+    if not phrase:
+        return None
+    return _PRONUNCIATION_TRANSLATIONS_NORM.get(_norm_phrase(phrase))
