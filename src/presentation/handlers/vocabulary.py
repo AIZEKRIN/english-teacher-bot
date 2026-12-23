@@ -1,3 +1,4 @@
+from datetime import datetime
 from html import escape as html_escape
 
 from aiogram import F, Router
@@ -71,6 +72,7 @@ def _word_card(word) -> tuple[str, InlineKeyboardMarkup]:
             InlineKeyboardButton(text="✏️ Контекст", callback_data=f"vocab:edf:context:{word.id}"),
             InlineKeyboardButton(text="🗑 Удалить", callback_data=f"vocab:del:{word.id}"),
         ],
+        [InlineKeyboardButton(text="🔁 Тренировать", callback_data=f"vocab:again:{word.id}")],
         [InlineKeyboardButton(text="⬅️ К списку", callback_data="vocab:edit_list")],
     ])
     return text, kb
@@ -225,6 +227,26 @@ async def review_from_reminder(
     await _start_review(callback.message, state, vocab_service, callback.from_user.id)
 
 
+async def _ask_word(message: Message, state: FSMContext, word) -> None:
+    """Показывает слово и просит оценить, насколько помнишь (1–5)."""
+    await state.set_state(ReviewFSM.reviewing)
+    await state.update_data(word_id=word.id)
+
+    text = (
+        f"🔄 <b>Повторение</b>\n\n"
+        f"Как переводится слово:\n\n"
+        f"<b>{html_escape(word.word, quote=False)}</b>\n\n"
+    )
+    if getattr(word, "context", None):
+        text += f"<i>Контекст:</i> {html_escape(word.context, quote=False)}\n\n"
+
+    text += (
+        "Оцени, насколько хорошо помнишь:\n"
+        "<i>1 — не помню | 2 — с трудом | 3 — норм | 4 — хорошо | 5 — идеально</i>"
+    )
+    await message.answer(text, reply_markup=quality_keyboard(), parse_mode="HTML")
+
+
 async def _start_review(
     message: Message,
     state: FSMContext,
@@ -241,24 +263,22 @@ async def _start_review(
         )
         return
 
-    word = words[0]
-    await state.set_state(ReviewFSM.reviewing)
-    await state.update_data(word_id=word.id)
+    await _ask_word(message, state, words[0])
 
-    text = (
-        f"🔄 <b>Повторение</b>\n\n"
-        f"Как переводится слово:\n\n"
-        f"<b>{word.word}</b>\n\n"
-    )
-    if getattr(word, "context", None):
-        text += f"<i>Контекст:</i> {word.context}\n\n"
 
-    text += (
-        "Оцени, насколько хорошо помнишь:\n"
-        "<i>1 — не помню | 2 — с трудом | 3 — норм | 4 — хорошо | 5 — идеально</i>"
-    )
-
-    await message.answer(text, reply_markup=quality_keyboard(), parse_mode="HTML")
+@router.callback_query(F.data.startswith("vocab:again:"))
+async def repeat_word(callback: CallbackQuery, state: FSMContext, vocab_service: FromDishka[VocabularyService]):
+    """Повторить конкретное слово ещё раз (тренировка, без ограничений)."""
+    raw = callback.data.split(":")[2]
+    if not raw.isdigit():
+        await callback.answer()
+        return
+    word = await vocab_service.get_word(int(raw), callback.from_user.id)
+    if word is None:
+        await callback.answer("❌ Слово не найдено", show_alert=True)
+        return
+    await callback.answer()
+    await _ask_word(callback.message, state, word)
 
 
 @router.message(ReviewFSM.reviewing, F.text.in_(["1", "2", "3", "4", "5"]))
@@ -273,18 +293,24 @@ async def review_answer(
     word_id = data["word_id"]
     quality = int(message.text)
 
+    reviewed = await vocab_service.get_word(word_id, message.from_user.id)
+    was_due = bool(
+        reviewed
+        and (reviewed.next_review <= datetime.now() or (reviewed.repetitions or 0) == 0)
+    )
+
     await vocab_service.review_word(word_id, quality)
     await adaptive_service.record_skill_answer(message.from_user.id, "vocabulary", quality >= 4)
-    await user_service.award_xp(message.from_user.id, 3 if quality < 4 else 7)
-
-    # Квест дня «повтори 5 слов».
-    try:
-        from src.application.services.engagement_service import EngagementService
-        finished = await EngagementService(vocab_service._uow).record_quest_progress(message.from_user.id, "vocab")
-        for f in finished:
-            await message.answer(f"🎯 <b>Квест выполнен!</b> {f['description']} — +{f['reward_xp']} XP", parse_mode="HTML")
-    except Exception:
-        pass
+    # XP и квест — только за плановое повторение (практика «Ещё раз» — без наград).
+    if was_due:
+        await user_service.award_xp(message.from_user.id, 3 if quality < 4 else 7)
+        try:
+            from src.application.services.engagement_service import EngagementService
+            finished = await EngagementService(vocab_service._uow).record_quest_progress(message.from_user.id, "vocab")
+            for f in finished:
+                await message.answer(f"🎯 <b>Квест выполнен!</b> {f['description']} — +{f['reward_xp']} XP", parse_mode="HTML")
+        except Exception:
+            pass
 
     if quality >= 4:
         feedback = "🟢 Отлично! Следующее повторение через несколько дней."
@@ -293,7 +319,10 @@ async def review_answer(
     else:
         feedback = "🔴 Нужно повторить! Покажу снова скоро."
 
-    await message.answer(feedback, parse_mode="HTML")
+    again = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="🔁 Повторить ещё раз", callback_data=f"vocab:again:{word_id}")
+    ]])
+    await message.answer(feedback, reply_markup=again, parse_mode="HTML")
 
     # Сразу следующее слово
     words = await vocab_service.get_due_words(message.from_user.id, limit=1)

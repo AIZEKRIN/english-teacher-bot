@@ -33,6 +33,16 @@ def _message(user_id: int = USER_ID, text: str = "") -> MagicMock:
     return msg
 
 
+def _callback(data: str, user_id: int = USER_ID) -> MagicMock:
+    cb = MagicMock()
+    cb.data = data
+    cb.from_user = MagicMock(id=user_id)
+    cb.answer = AsyncMock()
+    cb.message = MagicMock()
+    cb.message.answer = AsyncMock()
+    return cb
+
+
 def _fsm(user_id: int = USER_ID) -> FSMContext:
     key = StorageKey(bot_id=1, chat_id=user_id, user_id=user_id)
     return FSMContext(storage=MemoryStorage(), key=key)
@@ -126,3 +136,42 @@ async def test_review_answer_low_quality_awards_less(uow, user_service, session_
     async with session_factory() as session:
         fresh = UnitOfWork(session)
         assert (await fresh.users.get_by_telegram_id(USER_ID)).xp == 3
+
+
+# ─── Тренировка: повтор слова много раз ───
+
+async def test_repeat_word_reshows_question(uow):
+    word_id = await _seed_due_word(uow)
+    state = _fsm()
+    cb = _callback(f"vocab:again:{word_id}")
+    await vocab.repeat_word(cb, state, VocabularyService(uow))
+    assert await state.get_state() == ReviewFSM.reviewing.state
+    assert (await state.get_data())["word_id"] == word_id
+    cb.message.answer.assert_awaited()
+    cb.answer.assert_awaited()
+
+
+async def test_repeat_word_not_found_alerts(uow):
+    state = _fsm()
+    cb = _callback("vocab:again:999")
+    await vocab.repeat_word(cb, state, VocabularyService(uow))
+    assert cb.answer.await_args.kwargs.get("show_alert") is True
+    cb.message.answer.assert_not_awaited()
+
+
+async def test_review_answer_practice_not_due_no_xp(uow, user_service, session_factory):
+    await user_service.register(USER_ID, "u", "U")
+    async with uow:  # слово уже повторено → не «пора», практика без XP
+        obj = VocabularyWordORM(
+            user_id=USER_ID, word="cat", translation="кот", context=None,
+            next_review=datetime.now() + timedelta(days=3), repetitions=2, interval=3,
+        )
+        uow._session.add(obj)
+        await uow._session.flush()
+        word_id = obj.id
+    state = _fsm()
+    await state.set_state(ReviewFSM.reviewing)
+    await state.update_data(word_id=word_id)
+    await vocab.review_answer(_message(text="5"), state, VocabularyService(uow), user_service, AdaptiveLearningService(uow))
+    async with session_factory() as session:
+        assert (await UnitOfWork(session).users.get_by_telegram_id(USER_ID)).xp == 0
