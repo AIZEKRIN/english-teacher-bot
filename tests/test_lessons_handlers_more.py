@@ -120,3 +120,16 @@ async def test_lessons_show_russian_hint_and_button():
     labels = [b.text for row in kb.inline_keyboard for b in row]
     assert any("Косвенная речь" in label for label in labels)  # перевод в кнопке
     assert not any("Unknown topic xyz ·" in label for label in labels)  # нет подсказки для неизвестной
+
+
+async def test_lessons_hint_is_normalized():
+    msg = _message()
+    await ls.show_lessons(
+        msg,
+        _assessment(profile=None),
+        _adaptive([_lesson(id=1, title="  reported   SPEECH  ")]),
+    )
+    text = msg.answer.await_args.args[0]
+    assert "Косвенная речь" in text  # регистр/лишние пробелы не мешают
+    labels = [b.text for row in msg.answer.await_args.kwargs["reply_markup"].inline_keyboard for b in row]
+    assert any("Косвенная речь" in label for label in labels)

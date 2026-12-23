@@ -62,9 +62,17 @@ LESSON_TITLE_RU: dict[str, str] = {
 }
 
 
+def _norm_title(title: str) -> str:
+    """Нормализация названия: регистр и лишние пробелы не влияют на поиск перевода."""
+    return " ".join(str(title).strip().casefold().split())
+
+
+_LESSON_TITLE_RU_NORM: dict[str, str] = {_norm_title(k): v for k, v in LESSON_TITLE_RU.items()}
+
+
 def _lesson_hint(lesson) -> str:
     """Русский перевод названия урока — подсказка при выборе."""
-    return LESSON_TITLE_RU.get(lesson.title, "")
+    return _LESSON_TITLE_RU_NORM.get(_norm_title(getattr(lesson, "title", "")), "")
 
 
 def _lessons_text_and_keyboard(lessons):
@@ -77,7 +85,7 @@ def _lessons_text_and_keyboard(lessons):
 
     buttons = [
         [InlineKeyboardButton(
-            text=(f"▶️ {lesson.title} · {LESSON_TITLE_RU[lesson.title]}" if lesson.title in LESSON_TITLE_RU else f"▶️ {lesson.title}"),
+            text=(f"▶️ {lesson.title} · {_lesson_hint(lesson)}" if _lesson_hint(lesson) else f"▶️ {lesson.title}"),
             callback_data=f"lesson:{lesson.id}",
         )]
         for lesson in lessons
